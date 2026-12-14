@@ -1,0 +1,195 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgPolicy,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import {
+  appRole,
+  currentTenantId,
+  currentUserId,
+  id,
+  money,
+  tenantIsolation,
+  timestamps,
+} from "./_shared";
+
+/* ------------------------------------------------------------------ */
+/* Global tables: Stayly's own plans, workspaces and user accounts.    */
+/* ------------------------------------------------------------------ */
+
+export const tenantStatus = pgEnum("tenant_status", [
+  "trialing",
+  "active",
+  "past_due",
+  "suspended",
+  "cancelled",
+]);
+
+export const memberRole = pgEnum("member_role", ["owner", "manager", "staff"]);
+
+export const subscriptionStatus = pgEnum("subscription_status", [
+  "trialing",
+  "active",
+  "past_due",
+  "cancelled",
+]);
+
+/** Gói cước Stayly bán cho chủ trọ. */
+export const plans = pgTable(
+  "plans",
+  {
+    id: id(),
+    code: text().notNull().unique(),
+    name: text().notNull(),
+    /** null = unlimited */
+    maxRooms: integer(),
+    priceMonthly: money().notNull(),
+    znsQuotaMonthly: integer().notNull().default(0),
+    isActive: boolean().notNull().default(true),
+    ...timestamps,
+  },
+  () => [
+    // Readable by everyone, writable only by the owner role (admin tools).
+    pgPolicy("plans_read_all", { for: "select", to: appRole, using: sql`true` }),
+  ],
+);
+
+/** Một workspace = một chủ trọ (hoặc công ty quản lý). */
+export const tenants = pgTable(
+  "tenants",
+  {
+    id: id(),
+    name: text().notNull(),
+    /** Dùng cho subdomain sau này: <slug>.stayly.vn */
+    slug: text().notNull().unique(),
+    status: tenantStatus().notNull().default("trialing"),
+    planId: uuid().references(() => plans.id),
+    trialEndsAt: timestamp({ withTimezone: true }),
+    settings: jsonb().$type<TenantSettings>().notNull().default({}),
+    ...timestamps,
+  },
+  () => [
+    // The app can read and update its own workspace; creating one is a signup job (admin connection).
+    pgPolicy("tenants_select_own", { for: "select", to: appRole, using: sql`id = ${currentTenantId}` }),
+    pgPolicy("tenants_update_own", {
+      for: "update",
+      to: appRole,
+      using: sql`id = ${currentTenantId}`,
+      withCheck: sql`id = ${currentTenantId}`,
+    }),
+  ],
+);
+
+export type TenantSettings = {
+  invoiceRoundingStep?: number; // e.g. 1000 => làm tròn tới 1.000đ
+  defaultPaymentDueDays?: number;
+  znsEnabled?: boolean;
+};
+
+/** Reusable tenant_id column for every tenant-owned table. */
+export const tenantId = () =>
+  uuid()
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" });
+
+/** Tài khoản đăng nhập (chủ trọ, quản lý, nhân viên). Một user có thể thuộc nhiều workspace. */
+export const users = pgTable(
+  "users",
+  {
+    id: id(),
+    email: text().notNull(),
+    phone: text(),
+    fullName: text().notNull(),
+    /** Auth provider will decide; kept nullable for OTP / OAuth logins. */
+    passwordHash: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("users_email_lower_idx").on(sql`lower(${t.email})`),
+    // Visible: yourself, and members of the current workspace.
+    pgPolicy("users_select_self_or_member", {
+      for: "select",
+      to: appRole,
+      using: sql`id = ${currentUserId} or exists (select 1 from memberships m where m.user_id = users.id)`,
+    }),
+    pgPolicy("users_update_self", {
+      for: "update",
+      to: appRole,
+      using: sql`id = ${currentUserId}`,
+      withCheck: sql`id = ${currentUserId}`,
+    }),
+  ],
+);
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: memberRole().notNull().default("staff"),
+    ...timestamps,
+  },
+  (t) => [
+    unique().on(t.tenantId, t.userId),
+    index().on(t.userId),
+    tenantIsolation("memberships"),
+  ],
+);
+
+/** Lịch sử thuê bao Stayly của mỗi workspace. Ghi bởi job billing (admin connection). */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    planId: uuid()
+      .notNull()
+      .references(() => plans.id),
+    status: subscriptionStatus().notNull(),
+    currentPeriodStart: timestamp({ withTimezone: true }).notNull(),
+    currentPeriodEnd: timestamp({ withTimezone: true }).notNull(),
+    cancelAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.tenantId),
+    pgPolicy("subscriptions_select_own", {
+      for: "select",
+      to: appRole,
+      using: sql`tenant_id = ${currentTenantId}`,
+    }),
+  ],
+);
+
+/** Nhật ký thao tác (phục vụ Nghị định 13/2023). Chỉ thêm và đọc, không sửa xóa. */
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    actorUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    action: text().notNull(), // e.g. "renter.view_id_number", "invoice.void"
+    entity: text().notNull(),
+    entityId: uuid(),
+    data: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.tenantId, t.createdAt),
+    pgPolicy("audit_logs_select", { for: "select", to: appRole, using: sql`tenant_id = ${currentTenantId}` }),
+    pgPolicy("audit_logs_insert", { for: "insert", to: appRole, withCheck: sql`tenant_id = ${currentTenantId}` }),
+  ],
+);
