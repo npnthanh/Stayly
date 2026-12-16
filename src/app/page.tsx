@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const features = [
   { title: "Phòng, người thuê, hợp đồng", body: "Quản lý nhiều nhà trọ trong một nơi, biết ngay phòng nào trống, ai sắp hết hợp đồng." },
   { title: "Tính tiền tự động", body: "Nhập số điện nước trên điện thoại, hóa đơn tự tính, kể cả giá bậc thang và tháng vào ở giữa chừng." },
@@ -16,6 +18,20 @@ export default function Home() {
         <p className="max-w-xl text-lg text-zinc-600">
           Hóa đơn tự tạo mỗi tháng, người thuê quét QR để trả, bạn chỉ cần xem ai đã đóng tiền.
         </p>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/signup"
+            className="inline-flex h-11 items-center rounded-lg bg-emerald-700 px-5 font-medium text-white hover:bg-emerald-800"
+          >
+            Dùng thử miễn phí
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex h-11 items-center rounded-lg border border-zinc-300 px-5 font-medium text-zinc-800 hover:bg-zinc-50"
+          >
+            Đăng nhập
+          </Link>
+        </div>
       </header>
 
       <section className="grid gap-6 sm:grid-cols-2">

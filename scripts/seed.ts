@@ -2,17 +2,32 @@
  * Demo data for local development. Runs as the owner role (bypasses RLS).
  *   npm run db:seed
  */
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { createDb } from "../src/db/client";
 import * as s from "../src/db/schema";
+import { hashPassword } from "../src/lib/auth/password";
 import { generatePaymentRef, generatePublicToken } from "../src/lib/payments/reference";
+
+const DEMO_EMAIL = "demo@stayly.local";
+const DEMO_PASSWORD = "stayly-demo";
 
 const { db, pool } = createDb(process.env.DATABASE_ADMIN_URL!, 1);
 
 async function main() {
   const existing = await db.select().from(s.tenants).where(eq(s.tenants.slug, "demo"));
   if (existing.length) {
-    console.log("Seed: tenant 'demo' already exists, nothing to do.");
+    // Databases seeded before login existed have a demo user without a password.
+    const updated = await db
+      .update(s.users)
+      .set({ passwordHash: await hashPassword(DEMO_PASSWORD) })
+      .where(and(eq(s.users.email, DEMO_EMAIL), isNull(s.users.passwordHash)))
+      .returning({ id: s.users.id });
+    console.log(
+      updated.length
+        ? `Seed: set password for ${DEMO_EMAIL}.`
+        : "Seed: tenant 'demo' already exists, nothing to do.",
+    );
+    printLogin();
     return;
   }
 
@@ -41,7 +56,12 @@ async function main() {
 
     const [owner] = await tx
       .insert(s.users)
-      .values({ email: "demo@stayly.local", fullName: "Chủ trọ Demo", phone: "0900000000" })
+      .values({
+        email: DEMO_EMAIL,
+        fullName: "Chủ trọ Demo",
+        phone: "0900000000",
+        passwordHash: await hashPassword(DEMO_PASSWORD),
+      })
       .returning();
     await tx.insert(s.memberships).values({ tenantId, userId: owner.id, role: "owner" });
 
@@ -133,6 +153,11 @@ async function main() {
 
     console.log(`Seed: created tenant ${tenantId} with ${roomRows.length} rooms, 1 contract.`);
   });
+  printLogin();
+}
+
+function printLogin() {
+  console.log(`Demo login: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
 }
 
 main()

@@ -149,6 +149,42 @@ export const memberships = pgTable(
   ],
 );
 
+/**
+ * Phiên đăng nhập. Cookie chỉ giữ token ngẫu nhiên; ở đây lưu SHA-256 của token,
+ * nên lộ bảng này cũng không dùng được để đăng nhập.
+ * RLS bật mà không có policy: role app không đọc được, chỉ admin connection dùng.
+ */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: id(),
+    tokenHash: text().notNull().unique(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Workspace đang làm việc. Luôn kiểm tra lại membership trước khi dùng. */
+    activeTenantId: uuid().references(() => tenants.id, { onDelete: "set null" }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    userAgent: text(),
+    ip: text(),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId), index().on(t.expiresAt)],
+).enableRLS();
+
+/** Lịch sử đăng nhập, dùng để chặn dò mật khẩu. Chỉ admin connection dùng. */
+export const loginAttempts = pgTable(
+  "login_attempts",
+  {
+    id: id(),
+    email: text().notNull(), // đã chuẩn hóa chữ thường
+    ip: text(),
+    succeeded: boolean().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.email, t.createdAt)],
+).enableRLS();
+
 /** Lịch sử thuê bao Stayly của mỗi workspace. Ghi bởi job billing (admin connection). */
 export const subscriptions = pgTable(
   "subscriptions",

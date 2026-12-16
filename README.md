@@ -31,6 +31,7 @@ Cần Node 22 trở lên và PostgreSQL 15 trở lên.
    ```
 
    Mở http://localhost:3000, kiểm tra DB ở http://localhost:3000/api/health.
+   Tài khoản demo: `demo@stayly.local` / `stayly-demo`.
 
 ## Lệnh
 
@@ -66,6 +67,25 @@ const rooms = await withTenant({ tenantId, userId }, (tx) =>
 
 `adminDb` bỏ qua RLS. Chỉ dùng nó cho việc vốn dĩ liên quan nhiều tenant: đăng ký, đăng nhập, định tuyến webhook ngân hàng, trang hóa đơn công khai tra theo token, cron chạy cho mọi tenant.
 
+## Đăng nhập và workspace
+
+- Mật khẩu băm bằng scrypt ([src/lib/auth/password.ts](src/lib/auth/password.ts)).
+- Phiên đăng nhập lưu trong bảng `sessions`: cookie `stayly_session` (httpOnly) giữ token ngẫu nhiên, DB chỉ lưu SHA-256 của token. Hạn 30 ngày.
+- Workspace đang chọn nằm trong phiên (`active_tenant_id`). Mỗi request kiểm tra lại quyền thành viên, nên xóa ai khỏi workspace có hiệu lực ngay.
+- Sai mật khẩu 5 lần trong 15 phút thì khóa đăng nhập email đó.
+- `src/proxy.ts` chỉ chặn sớm khi không có cookie; kiểm tra thật nằm ở [src/lib/auth/dal.ts](src/lib/auth/dal.ts).
+
+Trong trang và action, lấy dữ liệu qua DAL:
+
+```ts
+import { requireWorkspace, tenantQuery } from "@/lib/auth/dal";
+
+const { session, workspace } = await requireWorkspace(); // tự chuyển hướng nếu chưa đăng nhập
+const rooms = await tenantQuery((tx) => tx.select().from(schema.rooms));
+```
+
+Trang nào đọc phiên phải đặt phần đó trong `<Suspense>` (yêu cầu của Cache Components).
+
 ## Cấu trúc
 
 ```
@@ -96,7 +116,7 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 
 ## Việc tiếp theo
 
-- Đăng nhập (Better Auth), chọn workspace, middleware gắn `tenantId` vào request
+- Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
 - Màn hình nhà, phòng, hợp đồng, chốt số điện nước
 - Job tạo hóa đơn hàng tháng (pg-boss), webhook SePay/Casso và khớp thanh toán
 - Trang hóa đơn công khai có mã VietQR
