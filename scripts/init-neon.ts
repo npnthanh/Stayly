@@ -28,6 +28,9 @@ async function main() {
   if (!local && !rootUrl.hostname.endsWith(".neon.tech")) throw new Error("NEON_ROOT_URL is not a Neon connection string.");
   // Roles and migrations need a direct connection, not the pooler.
   rootUrl.hostname = rootUrl.hostname.replace("-pooler.", ".");
+  // pg already treats "require" as full certificate checking; saying so explicitly keeps that
+  // behaviour when pg v9 switches to libpq semantics, and silences its warning.
+  if (!local) rootUrl.searchParams.set("sslmode", "verify-full");
   const database = decodeURIComponent(rootUrl.pathname.slice(1));
   if (!database) throw new Error("NEON_ROOT_URL has no database name.");
 
