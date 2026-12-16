@@ -2,6 +2,8 @@
 export type FormState = {
   /** Message for the whole form. */
   error?: string;
+  /** Success message (the form resets itself after a successful action). */
+  message?: string;
   /** Message per field name. */
   fieldErrors?: Record<string, string>;
   /** Submitted values to refill the form (never passwords). */

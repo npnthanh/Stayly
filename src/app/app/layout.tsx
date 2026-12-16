@@ -2,15 +2,21 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
 import { requireWorkspace } from "@/lib/auth/dal";
+import { NavLinks, NavLinksFallback } from "./nav-links";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col bg-zinc-50">
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
-          <Link href="/app" className="font-semibold tracking-tight text-emerald-800">
-            Stayly
-          </Link>
+          <div className="flex min-w-0 items-center gap-4">
+            <Link href="/app" className="font-semibold tracking-tight text-emerald-800">
+              Stayly
+            </Link>
+            <Suspense fallback={<NavLinksFallback />}>
+              <NavLinks />
+            </Suspense>
+          </div>
           <Suspense fallback={<div className="h-5 w-40 animate-pulse rounded bg-zinc-100" />}>
             <AccountBar />
           </Suspense>

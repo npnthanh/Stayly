@@ -10,6 +10,8 @@ import { listWorkspaces, safeNextPath } from "@/lib/auth/dal";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { clientIp, createSession, destroySession } from "@/lib/auth/session";
 import { createWorkspace } from "@/lib/auth/workspaces";
+import { isUniqueViolation } from "@/lib/db-errors";
+import { zodFieldErrors as fieldErrors } from "@/lib/forms";
 import type { FormState } from "./form-state";
 
 const MAX_FAILED_LOGINS = 5;
@@ -104,24 +106,4 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
 export async function logout(): Promise<void> {
   await destroySession();
   redirect("/login");
-}
-
-/* ------------------------------------------------------------------ */
-
-function fieldErrors(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = String(issue.path[0] ?? "form");
-    out[key] ??= issue.message;
-  }
-  return out;
-}
-
-function isUniqueViolation(err: unknown, constraint: string): boolean {
-  // Drizzle wraps the pg error in `cause`.
-  for (let e: unknown = err; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
-    const pg = e as { code?: string; constraint?: string };
-    if (pg.code === "23505" && pg.constraint === constraint) return true;
-  }
-  return false;
 }

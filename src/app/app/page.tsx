@@ -2,6 +2,7 @@ import { count, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { contracts, invoices, properties, rooms } from "@/db/schema";
+import Link from "next/link";
 import { requireWorkspace, tenantQuery } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Tổng quan · Stayly" };
@@ -52,7 +53,11 @@ async function Stats() {
       </dl>
       {stats.properties === 0 ? (
         <p className="mt-8 rounded-xl border border-dashed border-zinc-300 bg-white p-6 text-zinc-600">
-          Nhà trọ này chưa có dữ liệu. Bước tiếp theo: thêm nhà và phòng.
+          Chưa có dữ liệu.{" "}
+          <Link href="/app/properties/new" className="font-medium text-emerald-700 hover:underline">
+            Thêm nhà trọ đầu tiên
+          </Link>{" "}
+          để bắt đầu.
         </p>
       ) : null}
     </>
