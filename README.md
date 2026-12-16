@@ -116,6 +116,40 @@ Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tr
 - Kết nối owner chỉ dùng để đổi token thành workspace; mọi dữ liệu trên trang đọc qua RLS. Trang không hiện số điện thoại, CCCD hay điều khoản hợp đồng.
 - `APP_URL` trong `.env` quyết định link gửi đi; đặt đúng tên miền khi chạy thật.
 
+## Triển khai (Vercel + Neon)
+
+Bản chạy thật ở `https://stayly.kivon.tech`. App chạy trên Vercel (vùng `sin1`, đặt trong `vercel.json`), database là Neon (Postgres, vùng AWS Singapore).
+
+**1. Database (làm một lần)**
+
+1. Tạo project Neon ở vùng AWS Asia Pacific (Singapore).
+2. Tạo file `.env.neon` (git bỏ qua) với chuỗi kết nối của role owner mà Neon cấp:
+   `NEON_ROOT_URL=postgresql://neondb_owner:...@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require`
+3. Chạy:
+
+```bash
+npm run prod:init-neon    # tạo stayly_owner và stayly_app, ghi bí mật vào .env.production.local
+npm run prod:migrate      # tạo bảng và RLS
+npm run prod:bootstrap    # thêm các gói (free, starter, pro); chạy lại không sao
+npm run prod:verify-rls   # phải ra "All RLS checks passed."
+```
+
+`prod:init-neon` không in mật khẩu ra màn hình, chỉ ghi vào `.env.production.local`. Nếu file này đã có thì script dừng để tránh tạo role mới đè lên. Sao lưu `DATA_ENCRYPTION_KEY` ở chỗ an toàn: mất khóa thì không đọc lại được số CCCD đã lưu.
+
+**2. Vercel**
+
+1. Import repo GitHub vào Vercel (Framework: Next.js, giữ lệnh build mặc định).
+2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`.
+   `DATABASE_URL` dùng host `-pooler` của Neon (role app, chịu RLS); `DATABASE_ADMIN_URL` là kết nối trực tiếp của role owner.
+3. Deploy. Mỗi lần push lên `main` Vercel tự deploy lại.
+
+**3. Tên miền**
+
+1. Vercel → Settings → Domains → thêm `stayly.kivon.tech`.
+2. Ở nơi quản lý DNS của `kivon.tech`, thêm bản ghi `CNAME`, tên `stayly`, giá trị đúng như Vercel hiển thị. Vercel tự cấp HTTPS khi bản ghi có hiệu lực.
+
+**Khi có migration mới:** chạy `npm run prod:migrate` trước khi push code dùng đến bảng hoặc cột mới.
+
 ## Cấu trúc
 
 ```

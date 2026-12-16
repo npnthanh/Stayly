@@ -4,6 +4,7 @@
  */
 import { and, eq, isNull } from "drizzle-orm";
 import { createDb } from "../src/db/client";
+import { PLANS } from "../src/db/plans";
 import * as s from "../src/db/schema";
 import { hashPassword } from "../src/lib/auth/password";
 import { generatePaymentRef, generatePublicToken } from "../src/lib/payments/reference";
@@ -34,11 +35,7 @@ async function main() {
   await db.transaction(async (tx) => {
     await tx
       .insert(s.plans)
-      .values([
-        { code: "free", name: "Miễn phí", maxRooms: 5, priceMonthly: 0, znsQuotaMonthly: 0 },
-        { code: "starter", name: "Cơ bản", maxRooms: 30, priceMonthly: 99_000, znsQuotaMonthly: 100 },
-        { code: "pro", name: "Chuyên nghiệp", maxRooms: null, priceMonthly: 299_000, znsQuotaMonthly: 500 },
-      ])
+      .values(PLANS)
       .onConflictDoNothing();
     const [starter] = await tx.select().from(s.plans).where(eq(s.plans.code, "starter"));
 
