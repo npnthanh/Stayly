@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/app", label: "Tổng quan", match: [] as string[] },
   { href: "/app/properties", label: "Nhà & phòng", match: ["/app/properties", "/app/rooms", "/app/services"] },
+  { href: "/app/contracts", label: "Hợp đồng", match: ["/app/contracts"] },
+  { href: "/app/renters", label: "Người thuê", match: ["/app/renters"] },
 ];
 
 /** Highlights the current section; reads the URL, so render it inside <Suspense>. */

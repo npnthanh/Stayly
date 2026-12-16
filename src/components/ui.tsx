@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CONTRACT_STATUS, type ContractStatus } from "@/lib/contracts/labels";
 import { ROOM_STATUS, type RoomStatus } from "@/lib/properties/labels";
 
 export function PageHeader({
@@ -59,6 +60,41 @@ export function StatusBadge({ status }: { status: RoomStatus }) {
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
       {s.label}
     </span>
+  );
+}
+
+export function ContractBadge({ status }: { status: ContractStatus }) {
+  const s = CONTRACT_STATUS[status];
+  return (
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
+      {s.label}
+    </span>
+  );
+}
+
+/** Label/value rows for detail pages. */
+export function InfoList({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {items.map((i) => (
+        <div key={i.label}>
+          <dt className="text-sm text-zinc-500">{i.label}</dt>
+          <dd className="mt-0.5 text-zinc-900">{i.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function CardHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4">
+      <div>
+        <h2 className="font-semibold text-zinc-900">{title}</h2>
+        {description ? <p className="mt-0.5 text-sm text-zinc-500">{description}</p> : null}
+      </div>
+      {actions}
+    </div>
   );
 }
 

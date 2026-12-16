@@ -78,9 +78,19 @@ async function PropertyDetail({ params }: { params: Promise<{ id: string }> }) {
                     <td className="px-3 py-3 text-right tabular-nums text-zinc-900">{formatVnd(r.baseRent)}</td>
                     <td className="px-3 py-3">
                       <StatusBadge status={r.status} />
+                      {r.contractId ? (
+                        <Link href={`/app/contracts/${r.contractId}`} className="ml-2 text-zinc-600 hover:underline">
+                          Xem HĐ<span className="sr-only"> phòng {r.code}</span>
+                        </Link>
+                      ) : null}
                     </td>
                     {canEdit ? (
-                      <td className="px-5 py-3 text-right">
+                      <td className="whitespace-nowrap px-5 py-3 text-right">
+                        {!r.contractId && (r.status === "vacant" || r.status === "reserved") ? (
+                          <Link href={`/app/contracts/new?roomId=${r.id}`} className="mr-4 font-medium text-emerald-700 hover:underline">
+                            Tạo HĐ<span className="sr-only"> phòng {r.code}</span>
+                          </Link>
+                        ) : null}
                         <Link href={`/app/rooms/${r.id}/edit`} className="font-medium text-emerald-700 hover:underline">
                           Sửa<span className="sr-only"> phòng {r.code}</span>
                         </Link>

@@ -7,7 +7,8 @@ import { z } from "zod";
 import { properties, rooms, services } from "@/db/schema";
 import { requireRole, tenantQuery } from "@/lib/auth/dal";
 import { isForeignKeyViolation, isUniqueViolation } from "@/lib/db-errors";
-import { formValues, zodFieldErrors } from "@/lib/forms";
+import { checkbox, invalid, money, optionalNumber, optionalText, read, requiredInt } from "@/lib/form-fields";
+import { formValues } from "@/lib/forms";
 import { parseTiers, parseVnd } from "@/lib/money";
 import { CALC_METHOD, DEFAULT_SERVICES, SERVICE_KIND } from "@/lib/properties/labels";
 import type { FormState } from "./form-state";
@@ -19,63 +20,6 @@ import type { FormState } from "./form-state";
  */
 
 const EDITORS = ["owner", "manager"] as const;
-
-/* ----------------------------- field types ----------------------------- */
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Tối đa ${max} ký tự.`)
-    .transform((v) => v || null);
-
-/** Empty → null; accepts "20,5" as 20.5. */
-const optionalNumber = (opts: { min: number; max: number; int?: boolean; label: string }) =>
-  z.string().transform((raw, ctx) => {
-    const v = raw.trim().replace(",", ".");
-    if (!v) return null;
-    const n = Number(v);
-    if (!Number.isFinite(n) || n < opts.min || n > opts.max || (opts.int && !Number.isInteger(n))) {
-      ctx.addIssue({ code: "custom", message: `${opts.label} phải là ${opts.int ? "số nguyên " : ""}từ ${opts.min} đến ${opts.max}.` });
-      return z.NEVER;
-    }
-    return n;
-  });
-
-const requiredInt = (opts: { min: number; max: number; label: string }) =>
-  optionalNumber({ ...opts, int: true }).transform((n, ctx) => {
-    if (n === null) {
-      ctx.addIssue({ code: "custom", message: `Nhập ${opts.label.toLowerCase()}.` });
-      return z.NEVER;
-    }
-    return n;
-  });
-
-const money = (label: string) =>
-  z.string().transform((raw, ctx) => {
-    const n = parseVnd(raw);
-    if (n === null) {
-      ctx.addIssue({ code: "custom", message: `${label} không hợp lệ. Ví dụ: 3.500.000 hoặc 3tr5.` });
-      return z.NEVER;
-    }
-    return n;
-  });
-
-const checkbox = z.string().transform((v) => v === "on");
-
-/** FormData → plain object of strings; missing fields (unchecked boxes, hidden inputs) become "". */
-function read(formData: FormData, fields: string[]) {
-  const out: Record<string, string> = {};
-  for (const f of fields) {
-    const v = formData.get(f);
-    out[f] = typeof v === "string" ? v : "";
-  }
-  return out;
-}
-
-function invalid(error: z.ZodError, formData: FormData): FormState {
-  return { fieldErrors: zodFieldErrors(error), values: formValues(formData) };
-}
 
 /* ------------------------------ properties ----------------------------- */
 

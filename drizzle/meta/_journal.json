@@ -15,6 +15,13 @@
       "when": 1797433163325,
       "tag": "0001_auth_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797437906265,
+      "tag": "0002_renter_id_last4",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { contracts, properties, rooms, services } from "@/db/schema";
@@ -58,8 +58,11 @@ export function listRooms(propertyId: string) {
         baseRent: rooms.baseRent,
         maxOccupants: rooms.maxOccupants,
         status: rooms.status,
+        contractId: contracts.id,
       })
       .from(rooms)
+      // At most one active contract per room (unique index), so this never duplicates rows.
+      .leftJoin(contracts, and(eq(contracts.roomId, rooms.id), eq(contracts.status, "active")))
       .where(eq(rooms.propertyId, propertyId))
       // Natural order: P2 before P10.
       .orderBy(asc(rooms.floor), sql`length(${rooms.code})`, asc(rooms.code)),

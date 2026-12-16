@@ -28,8 +28,10 @@ export const renters = pgTable(
     fullName: text().notNull(),
     phone: text(),
     email: text(),
-    /** Số CCCD, lưu dạng đã mã hóa. */
+    /** Số CCCD, mã hóa AES-256-GCM (src/lib/crypto.ts). */
     idNumberEncrypted: text(),
+    /** 4 số cuối CCCD, để hiển thị và tìm kiếm mà không cần giải mã. */
+    idNumberLast4: text(),
     idIssuedDate: date(),
     dateOfBirth: date(),
     permanentAddress: text(),

@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 /*
  * Ids come from useId(), not the field name: Next keeps recently visited pages in the
@@ -36,7 +36,14 @@ function describedBy(id: string, error?: string, hint?: ReactNode) {
 }
 
 /** Labeled input with its error message, wired up for screen readers. */
-export function Field({ label, name, error, hint, className, ...input }: Common & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({
+  label,
+  name,
+  error,
+  hint,
+  className,
+  ...input
+}: Common & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const id = useId();
   return (
     <Wrapper label={label} id={id} error={error} hint={hint} className={className}>

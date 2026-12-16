@@ -18,7 +18,7 @@ Cần Node 22 trở lên và PostgreSQL 15 trở lên.
 
    Trên Windows, psql nằm ở `C:\Program Files\PostgreSQL\18\bin\psql.exe`.
 
-2. Tạo file `.env` từ `.env.example` và điền hai mật khẩu vừa đặt.
+2. Tạo file `.env` từ `.env.example` và điền hai mật khẩu vừa đặt. Để lưu được số CCCD, chạy `npm run gen:key` và dán kết quả vào `DATA_ENCRYPTION_KEY` (xem mục "Người thuê và hợp đồng").
 
 3. Cài package, tạo bảng, nạp dữ liệu mẫu, kiểm tra cách ly dữ liệu:
 
@@ -45,6 +45,7 @@ Cần Node 22 trở lên và PostgreSQL 15 trở lên.
 | `npm run db:seed` | Dữ liệu mẫu: workspace `demo`, 6 phòng, 1 hợp đồng |
 | `npm run db:verify-rls` | Thử đọc/ghi chéo giữa hai tenant trên DB thật |
 | `npm run db:studio` | Drizzle Studio |
+| `npm run gen:key` | Sinh khóa mã hóa CCCD cho `DATA_ENCRYPTION_KEY` |
 
 ## Cách cách ly dữ liệu giữa các chủ trọ
 
@@ -86,6 +87,15 @@ const rooms = await tenantQuery((tx) => tx.select().from(schema.rooms));
 
 Trang nào đọc phiên phải đặt phần đó trong `<Suspense>` (yêu cầu của Cache Components).
 
+## Người thuê và hợp đồng
+
+- Tạo hợp đồng cho phòng trống hoặc đã cọc: phòng bị khóa (`FOR UPDATE`) trong lúc tạo, nên hai người bấm cùng lúc không tạo được hai hợp đồng. Phòng tự chuyển sang "Đang thuê"; kết thúc hợp đồng thì phòng về "Trống".
+- Mã hợp đồng `HD-<năm>-<số>`, đánh số riêng cho từng chủ trọ.
+- Dịch vụ áp dụng cho từng hợp đồng, có thể đặt số lượng (xe) và giá riêng.
+- **Số CCCD** mã hóa AES-256-GCM bằng `DATA_ENCRYPTION_KEY` ([src/lib/crypto.ts](src/lib/crypto.ts)). DB chỉ giữ chuỗi mã hóa và 4 số cuối để hiển thị, tìm kiếm. Xem số đầy đủ chỉ dành cho chủ và quản lý, và mỗi lần xem được ghi vào `audit_logs` (Nghị định 13/2023).
+- **Sao lưu khóa này cùng với backup DB.** Mất khóa thì không đọc lại được số CCCD đã lưu. Không có khóa thì app vẫn chạy, chỉ ẩn ô CCCD.
+- Tạo, sửa, kết thúc hợp đồng, thêm hoặc chuyển đi người ở cùng, sửa người thuê đều ghi `audit_logs`.
+
 ## Cấu trúc
 
 ```
@@ -112,12 +122,12 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 - Kỳ hóa đơn là ngày đầu tháng (`2026-12-01`).
 - Mỗi hóa đơn có `payment_ref` để khớp chuyển khoản và `public_token` cho trang xem công khai.
 - Webhook ngân hàng gửi lại không bị ghi trùng nhờ unique `(bank_account_id, provider_txn_id)`.
-- Số CCCD và webhook secret phải mã hóa ở tầng ứng dụng trước khi lưu (`*_encrypted`).
+- Số CCCD và webhook secret mã hóa ở tầng ứng dụng trước khi lưu (`*_encrypted`).
 
 ## Việc tiếp theo
 
 - Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
-- Màn hình nhà, phòng, hợp đồng, chốt số điện nước
+- Chốt số điện nước hàng tháng
 - Job tạo hóa đơn hàng tháng (pg-boss), webhook SePay/Casso và khớp thanh toán
 - Trang hóa đơn công khai có mã VietQR
 - Đăng ký Zalo OA và template ZNS

@@ -1,0 +1,1 @@
+ALTER TABLE "renters" ADD COLUMN "id_number_last4" text;
