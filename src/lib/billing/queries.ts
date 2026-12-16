@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { notFound } from "next/navigation";
 import {
+  bankAccounts,
   contractMembers,
   contracts,
   invoiceLines,
@@ -148,6 +149,13 @@ export function contractInvoices(contractId: string) {
       .where(eq(invoices.contractId, contractId))
       .orderBy(desc(invoices.period), desc(invoices.createdAt)),
   );
+}
+
+export function hasBankAccount() {
+  return tenantQuery(async (tx) => {
+    const [row] = await tx.select({ id: bankAccounts.id }).from(bankAccounts).where(eq(bankAccounts.isActive, true)).limit(1);
+    return Boolean(row);
+  });
 }
 
 /** Properties for the pickers. */

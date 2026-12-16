@@ -6,7 +6,10 @@ import { Card, CardHeader, InvoiceBadge, PageHeader, PanelSkeleton } from "@/com
 import { requireWorkspace } from "@/lib/auth/dal";
 import { PAYMENT_METHOD } from "@/lib/billing/labels";
 import { periodLabel } from "@/lib/billing/period";
-import { getInvoice } from "@/lib/billing/queries";
+import { reminderMessage } from "@/lib/billing/message";
+import { getInvoice, hasBankAccount } from "@/lib/billing/queries";
+import { CopyButton } from "@/components/copy-button";
+import { env } from "@/env";
 import { formatNumber, formatVnd } from "@/lib/money";
 import { formatDate } from "@/lib/renters/normalize";
 import { todayInVietnam } from "@/lib/time";
@@ -27,7 +30,7 @@ const vnDate = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", 
 
 async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
   const { workspace } = await requireWorkspace();
-  const data = await getInvoice((await params).id);
+  const [data, bankReady] = await Promise.all([getInvoice((await params).id), hasBankAccount()]);
   const { invoice: inv, lines } = data;
   const canEdit = workspace.role !== "staff";
   const today = todayInVietnam();
@@ -189,6 +192,22 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
         </Card>
 
         <div className="flex flex-col gap-6 print:hidden">
+          {owed > 0 ? (
+            <ShareCard
+              link={`${env.APP_URL}/i/${inv.publicToken}`}
+              message={reminderMessage({
+                renterName: data.renterName,
+                roomCode: data.roomCode,
+                period: inv.period,
+                total: inv.total,
+                owed,
+                dueDate: inv.dueDate,
+                today,
+                link: `${env.APP_URL}/i/${inv.publicToken}`,
+              })}
+              bankReady={bankReady}
+            />
+          ) : null}
           {data.otherUnpaid.length ? (
             <Card className="border-amber-200">
               <CardHeader title="Nợ hóa đơn khác" />
@@ -270,5 +289,37 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+function ShareCard({ link, message, bankReady }: { link: string; message: string; bankReady: boolean }) {
+  return (
+    <Card className="border-emerald-200">
+      <CardHeader title="Gửi cho người thuê" />
+      <div className="flex flex-col gap-3 p-5 text-sm">
+        <p className="whitespace-pre-line rounded-lg bg-zinc-50 p-3 text-zinc-700">{message}</p>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={message}>Sao chép tin nhắn</CopyButton>
+          <CopyButton text={link}>Sao chép link</CopyButton>
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+          >
+            Xem trang người thuê ↗
+          </a>
+        </div>
+        <p className="text-zinc-500">Dán vào Zalo hoặc tin nhắn. Ai có link đều xem được hóa đơn này, nên chỉ gửi cho người thuê.</p>
+        {!bankReady ? (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+            Chưa có tài khoản nhận tiền nên trang chưa có mã QR.{" "}
+            <Link href="/app/settings" className="font-medium underline">
+              Thêm tài khoản
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </Card>
   );
 }

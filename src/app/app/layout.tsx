@@ -39,6 +39,9 @@ async function AccountBar() {
         {workspace.name} <span aria-hidden="true" className="text-zinc-400">▾</span>
       </Link>
       <span className="hidden text-zinc-500 sm:inline">{session.user.fullName}</span>
+      <Link href="/app/settings" className="text-zinc-500 hover:text-zinc-900 hover:underline">
+        Cài đặt
+      </Link>
       <form action={logout}>
         <button type="submit" className="text-zinc-500 hover:text-zinc-900 hover:underline">
           Đăng xuất

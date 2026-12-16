@@ -108,6 +108,14 @@ Quy trình mỗi tháng:
 
 Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tròn tổng theo `tenants.settings.invoiceRoundingStep` (mặc định không làm tròn). Mọi thao tác đều ghi `audit_logs`.
 
+## Gửi hóa đơn cho người thuê
+
+- Chủ trọ nhập **tài khoản nhận tiền** ở `/app/settings` (chỉ role owner sửa được). Tiền chuyển thẳng vào tài khoản này; Stayly không giữ tiền.
+- Hóa đơn đã phát hành có trang công khai `/i/<token>`, không cần đăng nhập: chi tiết các khoản, số còn nợ, mã VietQR điền sẵn số tiền và nội dung `STLxxxxxx`. Trên trang hóa đơn trong app có nút sao chép tin nhắn kèm link để dán vào Zalo.
+- Token có 144 bit ngẫu nhiên. Trang có `noindex`, `Referrer-Policy: no-referrer` (ảnh QR tải từ img.vietqr.io không nhận được token) và `Cache-Control: private, no-store`. Hóa đơn nháp không xem được qua link.
+- Kết nối owner chỉ dùng để đổi token thành workspace; mọi dữ liệu trên trang đọc qua RLS. Trang không hiện số điện thoại, CCCD hay điều khoản hợp đồng.
+- `APP_URL` trong `.env` quyết định link gửi đi; đặt đúng tên miền khi chạy thật.
+
 ## Cấu trúc
 
 ```
@@ -141,5 +149,4 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 
 - Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
 - Tự tạo hóa đơn theo ngày chốt của từng nhà (pg-boss), webhook SePay/Casso và khớp thanh toán
-- Trang hóa đơn công khai có mã VietQR
 - Đăng ký Zalo OA và template ZNS
