@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/app", label: "Tổng quan", match: [] as string[] },
   { href: "/app/properties", label: "Nhà & phòng", match: ["/app/properties", "/app/rooms", "/app/services"] },
+  { href: "/app/readings", label: "Chốt số", match: ["/app/readings"] },
+  { href: "/app/invoices", label: "Hóa đơn", match: ["/app/invoices"] },
   { href: "/app/contracts", label: "Hợp đồng", match: ["/app/contracts"] },
   { href: "/app/renters", label: "Người thuê", match: ["/app/renters"] },
 ];

@@ -5,6 +5,8 @@
  * Dates are ISO "YYYY-MM-DD" strings handled in UTC to avoid timezone drift.
  */
 
+import { formatNumber } from "../money";
+
 export type CalcMethod = "metered" | "metered_tiered" | "per_person" | "per_room" | "per_unit";
 
 export type PriceTier = { upTo: number | null; price: number };
@@ -185,7 +187,7 @@ function serviceLine(
       if (usage < 0) {
         throw new Error(`"${s.name}": new reading is lower than the previous one (meter replaced?)`);
       }
-      const readingNote = `${s.name} (${s.reading.previous} → ${s.reading.current})`;
+      const readingNote = `${s.name} (${formatNumber(s.reading.previous)} → ${formatNumber(s.reading.current)})`;
       if (s.calcMethod === "metered") {
         return {
           ...base,

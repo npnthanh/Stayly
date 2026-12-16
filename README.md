@@ -96,6 +96,18 @@ Trang nào đọc phiên phải đặt phần đó trong `<Suspense>` (yêu cầ
 - **Sao lưu khóa này cùng với backup DB.** Mất khóa thì không đọc lại được số CCCD đã lưu. Không có khóa thì app vẫn chạy, chỉ ẩn ô CCCD.
 - Tạo, sửa, kết thúc hợp đồng, thêm hoặc chuyển đi người ở cùng, sửa người thuê đều ghi `audit_logs`.
 
+## Chốt số và hóa đơn
+
+Quy trình mỗi tháng:
+
+1. **Chốt số** (`/app/readings`): nhập chỉ số mới của từng phòng đang thuê. Chỉ số cũ lấy từ kỳ trước; phòng chưa có lịch sử thì nhập chỉ số đầu. Nhân viên (role staff) cũng nhập được.
+2. **Tạo hóa đơn** (`/app/invoices`): mỗi hợp đồng có ngày nằm trong kỳ được một hóa đơn nháp gồm tiền phòng (tháng đầu và tháng cuối tính theo ngày), dịch vụ và điện nước. Phòng thiếu chỉ số bị bỏ qua và được liệt kê ra. Bấm lại không tạo trùng (khóa `pg_advisory_xact_lock` cho từng chủ trọ).
+3. **Xem lại nháp**: thêm khoản giảm trừ hoặc thu thêm; "Tính lại" lấy giá, hợp đồng và chỉ số mới nhất mà vẫn giữ các khoản thêm tay.
+4. **Phát hành**: hạn trả = ngày phát hành + "số ngày được trả chậm" của nhà. Chỉ số đã nằm trong hóa đơn phát hành thì bị khóa.
+5. **Thu tiền**: ghi nhận tiền mặt hoặc chuyển khoản, trả nhiều lần được; không cho thu quá số còn nợ. Tab "Công nợ" liệt kê mọi hóa đơn chưa thu, đánh dấu quá hạn.
+
+Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tròn tổng theo `tenants.settings.invoiceRoundingStep` (mặc định không làm tròn). Mọi thao tác đều ghi `audit_logs`.
+
 ## Cấu trúc
 
 ```
@@ -113,6 +125,7 @@ src/db/schema/
 src/db/client.ts            createDb, withTenant (dùng được trong script)
 src/db/index.ts             Pool dùng chung cho app (server-only)
 src/lib/billing/calc.ts     Tính hóa đơn: bậc thang, tính theo ngày, nợ cũ, làm tròn
+src/lib/billing/generate.ts Tạo và tính lại hóa đơn cho một hợp đồng trong transaction
 src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung CK, link VietQR
 ```
 
@@ -127,7 +140,6 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 ## Việc tiếp theo
 
 - Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
-- Chốt số điện nước hàng tháng
-- Job tạo hóa đơn hàng tháng (pg-boss), webhook SePay/Casso và khớp thanh toán
+- Tự tạo hóa đơn theo ngày chốt của từng nhà (pg-boss), webhook SePay/Casso và khớp thanh toán
 - Trang hóa đơn công khai có mã VietQR
 - Đăng ký Zalo OA và template ZNS

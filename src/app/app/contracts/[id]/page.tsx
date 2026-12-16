@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { removeMember } from "@/app/actions/contracts";
-import { ButtonLink, Card, CardHeader, ContractBadge, InfoList, PageHeader, PanelSkeleton } from "@/components/ui";
+import { ButtonLink, Card, CardHeader, ContractBadge, InfoList, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
+import { periodLabel } from "@/lib/billing/period";
+import { contractInvoices } from "@/lib/billing/queries";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { getContract, renterOptions } from "@/lib/contracts/queries";
 import { formatVnd } from "@/lib/money";
@@ -25,6 +27,7 @@ export default function ContractPage({ params }: PageProps<"/app/contracts/[id]"
 async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
   const { workspace } = await requireWorkspace();
   const { contract: c, room, propertyName, members, services } = await getContract((await params).id);
+  const invoiceList = await contractInvoices(c.id);
   const canEdit = workspace.role !== "staff";
   const active = c.status === "active";
   // An ended contract lists everyone who lived there; an active one splits current and past.
@@ -148,6 +151,33 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
             </div>
           </details>
         ) : null}
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader title="Hóa đơn" />
+        {invoiceList.length === 0 ? (
+          <p className="px-5 py-4 text-sm text-zinc-500">Chưa có hóa đơn nào.</p>
+        ) : (
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {invoiceList.map((i) => {
+              const owed = i.status === "issued" || i.status === "partially_paid" ? i.total - i.paidAmount : 0;
+              return (
+                <li key={i.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <Link href={`/app/invoices/${i.id}`} className="font-medium text-emerald-700 hover:underline">
+                    Kỳ {periodLabel(i.period)} <span className="font-normal text-zinc-500">· {i.code}</span>
+                  </Link>
+                  <span className="flex items-center gap-3">
+                    <span className="tabular-nums text-zinc-900">
+                      {formatVnd(i.total)}
+                      {owed > 0 ? <span className="block text-right text-xs text-red-700">nợ {formatVnd(owed)}</span> : null}
+                    </span>
+                    <InvoiceBadge status={i.status} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
 
       {canEdit && active ? (

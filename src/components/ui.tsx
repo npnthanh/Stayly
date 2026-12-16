@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { INVOICE_STATUS, type InvoiceStatus } from "@/lib/billing/labels";
 import { CONTRACT_STATUS, type ContractStatus } from "@/lib/contracts/labels";
 import { ROOM_STATUS, type RoomStatus } from "@/lib/properties/labels";
 
@@ -67,6 +68,15 @@ export function ContractBadge({ status }: { status: ContractStatus }) {
   const s = CONTRACT_STATUS[status];
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
+      {s.label}
+    </span>
+  );
+}
+
+export function InvoiceBadge({ status }: { status: InvoiceStatus }) {
+  const s = INVOICE_STATUS[status];
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
       {s.label}
     </span>
   );
