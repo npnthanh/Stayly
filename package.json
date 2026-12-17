@@ -14,6 +14,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "node --env-file=.env --import tsx scripts/seed.ts",
     "db:verify-rls": "node --env-file=.env --import tsx scripts/verify-rls.ts",
+    "admin": "node --env-file=.env --import tsx scripts/admin.ts",
+    "prod:admin": "node --env-file=.env.production.local --import tsx scripts/admin.ts",
     "prod:init-neon": "node --env-file=.env.neon --import tsx scripts/init-neon.ts",
     "prod:migrate": "node --env-file=.env.production.local node_modules/drizzle-kit/bin.cjs migrate",
     "prod:bootstrap": "node --env-file=.env.production.local --import tsx scripts/bootstrap.ts",

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { INVOICE_STATUS, type InvoiceStatus } from "@/lib/billing/labels";
 import { CONTRACT_STATUS, type ContractStatus } from "@/lib/contracts/labels";
 import { ROOM_STATUS, type RoomStatus } from "@/lib/properties/labels";
+import { TENANT_STATUS, type TenantStatus } from "@/lib/workspace-status";
 
 export function PageHeader({
   title,
@@ -75,6 +76,15 @@ export function ContractBadge({ status }: { status: ContractStatus }) {
 
 export function InvoiceBadge({ status }: { status: InvoiceStatus }) {
   const s = INVOICE_STATUS[status];
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
+      {s.label}
+    </span>
+  );
+}
+
+export function TenantBadge({ status }: { status: TenantStatus }) {
+  const s = TENANT_STATUS[status];
   return (
     <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
       {s.label}

@@ -11,6 +11,7 @@ import { checkbox, invalid, money, optionalNumber, optionalText, read, requiredI
 import { formValues } from "@/lib/forms";
 import { parseTiers, parseVnd } from "@/lib/money";
 import { CALC_METHOD, DEFAULT_SERVICES, SERVICE_KIND } from "@/lib/properties/labels";
+import { RoomLimitError, enforceRoomLimit, lockRooms } from "@/lib/properties/quota";
 import type { FormState } from "./form-state";
 
 /*
@@ -93,10 +94,13 @@ export async function createRoom(propertyId: string, _prev: FormState, formData:
   if (!parsed.success) return invalid(parsed.error, formData);
 
   try {
-    await tenantQuery((tx) =>
-      tx.insert(rooms).values({ ...parsed.data, status: "vacant", tenantId: workspace.id, propertyId: pid }),
-    );
+    await tenantQuery(async (tx) => {
+      await lockRooms(tx, workspace.id);
+      await tx.insert(rooms).values({ ...parsed.data, status: "vacant", tenantId: workspace.id, propertyId: pid });
+      await enforceRoomLimit(tx, workspace.id);
+    });
   } catch (err) {
+    if (err instanceof RoomLimitError) return { error: err.message, values: formValues(formData) };
     if (isUniqueViolation(err, "rooms_propertyId_code_unique")) return roomCodeTaken(formData);
     if (isForeignKeyViolation(err)) return { error: "Không tìm thấy nhà này." };
     throw err;
@@ -139,14 +143,17 @@ export async function bulkCreateRooms(propertyId: string, _prev: FormState, form
   let created: number;
   try {
     created = await tenantQuery(async (tx) => {
+      await lockRooms(tx, workspace.id);
       const rows = await tx
         .insert(rooms)
         .values(codes.map((c) => ({ ...c, baseRent, tenantId: workspace.id, propertyId: pid })))
         .onConflictDoNothing({ target: [rooms.propertyId, rooms.code] })
         .returning({ id: rooms.id });
+      await enforceRoomLimit(tx, workspace.id);
       return rows.length;
     });
   } catch (err) {
+    if (err instanceof RoomLimitError) return { error: err.message, values: formValues(formData) };
     if (isForeignKeyViolation(err)) return { error: "Không tìm thấy nhà này." };
     throw err;
   }

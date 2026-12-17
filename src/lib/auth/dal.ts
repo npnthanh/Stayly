@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { adminDb, withTenant, type Tx } from "@/db";
 import { memberships, tenants } from "@/db/schema";
+import { isLocked } from "@/lib/workspace-status";
 import { getSession, type Session } from "./session";
 
 /**
@@ -48,16 +49,17 @@ export async function findMembership(userId: string, tenantId: string): Promise<
 }
 
 /**
- * Session plus its active workspace. Membership is re-checked on every request, so
- * removing someone from a workspace takes effect immediately.
- * Redirects to /login or /workspaces when either is missing.
+ * Session plus its active workspace. Membership and the workspace's status are
+ * re-checked on every request, so removing someone or locking a workspace takes
+ * effect immediately. Redirects to /login or /workspaces when either is missing
+ * or the workspace is locked (suspended or cancelled by Stayly).
  */
 export const requireWorkspace = cache(async (): Promise<{ session: Session; workspace: Workspace }> => {
   const session = await requireSession();
   if (!session.activeTenantId) redirect("/workspaces");
 
   const workspace = await findMembership(session.user.id, session.activeTenantId);
-  if (!workspace) redirect("/workspaces");
+  if (!workspace || isLocked(workspace.status)) redirect("/workspaces");
 
   return { session, workspace };
 });

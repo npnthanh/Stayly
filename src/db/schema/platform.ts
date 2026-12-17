@@ -210,6 +210,32 @@ export const subscriptions = pgTable(
   ],
 );
 
+/**
+ * Quản trị viên Stayly (không phải chủ trọ). Chỉ thêm/bớt bằng script `admin`.
+ * RLS bật mà không có policy: role app không đọc được, chỉ admin connection dùng.
+ */
+export const platformAdmins = pgTable("platform_admins", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** Nhật ký thao tác của quản trị viên Stayly trên các workspace. Chỉ admin connection dùng. */
+export const platformAuditLogs = pgTable(
+  "platform_audit_logs",
+  {
+    id: id(),
+    /** null = thao tác từ script dòng lệnh. */
+    actorUserId: uuid().references(() => users.id, { onDelete: "set null" }),
+    action: text().notNull(), // e.g. "tenant.change_plan", "tenant.change_status"
+    tenantId: uuid().references(() => tenants.id, { onDelete: "set null" }),
+    data: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.tenantId, t.createdAt), index().on(t.createdAt)],
+).enableRLS();
+
 /** Nhật ký thao tác (phục vụ Nghị định 13/2023). Chỉ thêm và đọc, không sửa xóa. */
 export const auditLogs = pgTable(
   "audit_logs",

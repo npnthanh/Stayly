@@ -110,6 +110,34 @@ async function main() {
         }),
       ),
     );
+
+    // Stayly admin tables: no policy, so the app role can neither read nor write them.
+    const [staff] = await admin.db
+      .insert(s.users)
+      .values({ email: `rls-admin-${suffix}@example.test`, fullName: "RLS admin" })
+      .returning({ id: s.users.id });
+    try {
+      await check("app role cannot make anyone a Stayly admin", async () =>
+        rejects(() => withTenant(app.db, { tenantId: a.id, userId: staff.id }, (tx) => tx.insert(s.platformAdmins).values({ userId: staff.id }))),
+      );
+      await admin.db.insert(s.platformAdmins).values({ userId: staff.id });
+      await admin.db.insert(s.platformAuditLogs).values({ tenantId: a.id, action: "rls.test" });
+      await check("app role cannot see Stayly admins or their log", async () => {
+        const [admins, log] = await withTenant(app.db, { tenantId: a.id, userId: staff.id }, (tx) =>
+          Promise.all([
+            tx.select().from(s.platformAdmins),
+            tx.select().from(s.platformAuditLogs).where(eq(s.platformAuditLogs.tenantId, a.id)),
+          ]),
+        );
+        return admins.length === 0 && log.length === 0;
+      });
+      await check("app role cannot write the Stayly admin log", async () =>
+        rejects(() => withTenant(app.db, { tenantId: a.id }, (tx) => tx.insert(s.platformAuditLogs).values({ tenantId: a.id, action: "x" }))),
+      );
+    } finally {
+      await admin.db.delete(s.platformAuditLogs).where(eq(s.platformAuditLogs.tenantId, a.id));
+      await admin.db.delete(s.users).where(eq(s.users.id, staff.id));
+    }
   } finally {
     await admin.db.delete(s.tenants).where(inArray(s.tenants.id, [a.id, b.id]));
   }

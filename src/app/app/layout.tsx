@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
+import { isPlatformAdmin } from "@/lib/admin/auth";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { NavLinks, NavLinksFallback } from "./nav-links";
 
@@ -29,6 +30,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
 async function AccountBar() {
   const { session, workspace } = await requireWorkspace();
+  const admin = await isPlatformAdmin(session.user.id);
   return (
     <div className="flex min-w-0 items-center gap-4 text-sm">
       <Link
@@ -42,6 +44,11 @@ async function AccountBar() {
       <Link href="/app/settings" className="text-zinc-500 hover:text-zinc-900 hover:underline">
         Cài đặt
       </Link>
+      {admin ? (
+        <Link href="/admin" className="font-medium text-zinc-700 hover:text-zinc-950 hover:underline">
+          Quản trị
+        </Link>
+      ) : null}
       <form action={logout}>
         <button type="submit" className="text-zinc-500 hover:text-zinc-900 hover:underline">
           Đăng xuất

@@ -116,6 +116,24 @@ Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tr
 - Kết nối owner chỉ dùng để đổi token thành workspace; mọi dữ liệu trên trang đọc qua RLS. Trang không hiện số điện thoại, CCCD hay điều khoản hợp đồng.
 - `APP_URL` trong `.env` quyết định link gửi đi; đặt đúng tên miền khi chạy thật.
 
+## Quản trị Stayly (`/admin`)
+
+Khu vực cho nhân viên Stayly, tách hẳn khỏi vai trò trong workspace (chủ, quản lý, nhân viên là quyền bên trong một nhà trọ).
+
+- **Ai vào được:** chỉ tài khoản có trong bảng `platform_admins`. Người khác vào `/admin` thấy trang 404. Quyền chỉ cấp bằng dòng lệnh, web không có nút nào làm việc này:
+
+```bash
+npm run admin -- grant ban@example.com    # tài khoản phải đăng ký trên web trước
+npm run admin -- revoke ban@example.com
+npm run admin -- list
+# Production: npm run prod:admin -- grant ban@example.com
+```
+
+- **Làm được gì:** xem số liệu tổng, danh sách chủ trọ (tìm theo tên, email; lọc theo trạng thái), đổi gói, tạm khóa / mở lại / hủy workspace (bắt buộc ghi lý do khi khóa), gia hạn dùng thử.
+- **Không xem được:** người thuê, CCCD, hợp đồng, tiền nợ bên trong nhà trọ. Trang admin chỉ đếm số lượng.
+- **Hiệu lực:** workspace bị khóa hoặc hủy thì mọi thành viên bị chuyển về trang chọn nhà trọ ngay lần bấm tiếp theo; link hóa đơn đã gửi cho người thuê vẫn mở được. Gói giới hạn số phòng: vượt giới hạn thì không thêm phòng mới được, phòng cũ giữ nguyên.
+- **Nhật ký:** mọi thao tác ghi vào `platform_audit_logs` (ai, lúc nào, đổi gì), xem ở `/admin/log` và trong trang từng chủ trọ.
+
 ## Triển khai (Vercel + Neon)
 
 Bản chạy thật ở `https://stayly.kivon.tech`. App chạy trên Vercel (vùng `sin1`, đặt trong `vercel.json`), database là Neon (Postgres, vùng AWS Singapore).
