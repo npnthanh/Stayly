@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { LoginForm } from "./login-form";
+import { login } from "@/app/actions/auth";
+import { LoginForm } from "@/components/login-form";
 
 export const metadata: Metadata = { title: "Đăng nhập · Stayly" };
 
@@ -12,7 +13,7 @@ export default function LoginPage() {
       <p className="mt-1 text-sm text-zinc-600">Quản lý nhà trọ của bạn.</p>
       {/* The form reads ?next= from the URL, which is only known at request time. */}
       <Suspense>
-        <LoginForm />
+        <LoginForm login={login} />
       </Suspense>
       <p className="mt-6 text-center text-sm text-zinc-600">
         Chưa có tài khoản?{" "}

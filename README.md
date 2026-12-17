@@ -120,7 +120,8 @@ Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tr
 
 Khu vực cho nhân viên Stayly, tách hẳn khỏi vai trò trong workspace (chủ, quản lý, nhân viên là quyền bên trong một nhà trọ).
 
-- **Ai vào được:** chỉ tài khoản có trong bảng `platform_admins`. Người khác vào `/admin` thấy trang 404. Quyền chỉ cấp bằng dòng lệnh, web không có nút nào làm việc này:
+- **Đăng nhập riêng:** vào thẳng `/admin/login`. Mỗi khu vực có đường vào và phiên đăng nhập riêng, không có nút chuyển qua lại: đăng nhập ở `/login` (chủ trọ) không vào được `/admin`, và ngược lại. Phiên admin hết hạn sau 12 giờ, cookie chỉ gửi kèm các trang `/admin`.
+- **Ai vào được:** chỉ tài khoản có trong bảng `platform_admins`; tài khoản khác đăng nhập ở `/admin/login` nhận cùng thông báo như sai mật khẩu. Quyền chỉ cấp bằng dòng lệnh, web không có nút nào làm việc này:
 
 ```bash
 npm run admin -- grant ban@example.com    # tài khoản phải đăng ký trên web trước

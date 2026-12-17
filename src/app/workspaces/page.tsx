@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { logout } from "@/app/actions/auth";
 import { selectWorkspace } from "@/app/actions/workspace";
 import { TenantBadge } from "@/components/ui";
-import { isPlatformAdmin } from "@/lib/admin/auth";
 import { listWorkspaces, requireSession } from "@/lib/auth/dal";
 import { isLocked } from "@/lib/workspace-status";
 import { CreateWorkspaceForm } from "./create-workspace-form";
@@ -31,7 +30,7 @@ export default function WorkspacesPage() {
 
 async function WorkspaceList() {
   const session = await requireSession();
-  const [workspaces, admin] = await Promise.all([listWorkspaces(session.user.id), isPlatformAdmin(session.user.id)]);
+  const workspaces = await listWorkspaces(session.user.id);
 
   return (
     <>
@@ -79,14 +78,6 @@ async function WorkspaceList() {
         <h2 className="font-medium text-zinc-900">Tạo nhà trọ mới</h2>
         <CreateWorkspaceForm />
       </div>
-
-      {admin ? (
-        <p className="mt-6 text-center">
-          <Link href="/admin" className="text-sm font-medium text-zinc-700 hover:text-zinc-950 hover:underline">
-            Vào trang quản trị Stayly →
-          </Link>
-        </p>
-      ) : null}
 
       <form action={logout} className="mt-6 text-center">
         <button type="submit" className="text-sm text-zinc-500 hover:text-zinc-800 hover:underline">

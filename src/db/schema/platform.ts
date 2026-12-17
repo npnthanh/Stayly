@@ -37,6 +37,9 @@ export const tenantStatus = pgEnum("tenant_status", [
 
 export const memberRole = pgEnum("member_role", ["owner", "manager", "staff"]);
 
+/** Which area a login session belongs to: landlords (/app) or Stayly staff (/admin). */
+export const sessionScope = pgEnum("session_scope", ["app", "admin"]);
+
 export const subscriptionStatus = pgEnum("subscription_status", [
   "trialing",
   "active",
@@ -162,6 +165,8 @@ export const sessions = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Khu vực của phiên: mỗi khu đăng nhập riêng, cookie riêng. */
+    scope: sessionScope().notNull().default("app"),
     /** Workspace đang làm việc. Luôn kiểm tra lại membership trước khi dùng. */
     activeTenantId: uuid().references(() => tenants.id, { onDelete: "set null" }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),

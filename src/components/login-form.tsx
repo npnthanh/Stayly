@@ -2,10 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
-import { login } from "@/app/actions/auth";
+import type { FormState } from "@/app/actions/form-state";
 import { Field, FormError, SubmitButton } from "@/components/form";
 
-export function LoginForm() {
+/** Email + password form; each area passes its own login action. Reads ?next= from the URL. */
+export function LoginForm({ login }: { login: (prev: FormState, formData: FormData) => Promise<FormState> }) {
   const [state, action, pending] = useActionState(login, null);
   const next = useSearchParams().get("next") ?? "";
 

@@ -1,21 +1,17 @@
 "use server";
 
-import { and, count, eq, gt, sql } from "drizzle-orm";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminDb } from "@/db";
-import { loginAttempts, users } from "@/db/schema";
+import { users } from "@/db/schema";
 import { listWorkspaces, safeNextPath } from "@/lib/auth/dal";
-import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
-import { clientIp, createSession, destroySession } from "@/lib/auth/session";
+import { checkCredentials } from "@/lib/auth/credentials";
+import { hashPassword, passwordProblem } from "@/lib/auth/password";
+import { createSession, destroySession } from "@/lib/auth/session";
 import { createWorkspace } from "@/lib/auth/workspaces";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { zodFieldErrors as fieldErrors } from "@/lib/forms";
 import type { FormState } from "./form-state";
-
-const MAX_FAILED_LOGINS = 5;
-const LOCKOUT_MINUTES = 15;
 
 const signupSchema = z.object({
   fullName: z.string().trim().min(2, "Nhập họ tên của bạn.").max(100),
@@ -65,40 +61,12 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const values = { email: raw.email ?? "" };
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-  const { email, password } = parsed.data;
-  const ip = clientIp(await headers());
+  const checked = await checkCredentials(parsed.data.email, parsed.data.password);
+  if ("error" in checked) return { error: checked.error, values };
 
-  const [{ failures }] = await adminDb
-    .select({ failures: count() })
-    .from(loginAttempts)
-    .where(
-      and(
-        eq(loginAttempts.email, email),
-        eq(loginAttempts.succeeded, false),
-        gt(loginAttempts.createdAt, sql`now() - make_interval(mins => ${LOCKOUT_MINUTES})`),
-      ),
-    );
-  if (failures >= MAX_FAILED_LOGINS) {
-    return {
-      error: `Sai mật khẩu quá ${MAX_FAILED_LOGINS} lần. Hãy thử lại sau ${LOCKOUT_MINUTES} phút.`,
-      values,
-    };
-  }
-
-  const [user] = await adminDb
-    .select({ id: users.id, passwordHash: users.passwordHash })
-    .from(users)
-    .where(eq(sql`lower(${users.email})`, email))
-    .limit(1);
-
-  // verifyPassword runs a full hash even when the user does not exist (no timing leak).
-  const ok = await verifyPassword(password, user?.passwordHash);
-  await adminDb.insert(loginAttempts).values({ email, ip, succeeded: ok });
-  if (!user || !ok) return { error: "Email hoặc mật khẩu không đúng.", values };
-
-  const workspaces = await listWorkspaces(user.id);
+  const workspaces = await listWorkspaces(checked.userId);
   const only = workspaces.length === 1 ? workspaces[0].id : null;
-  await createSession(user.id, only);
+  await createSession(checked.userId, only);
 
   redirect(only ? safeNextPath(raw.next) : "/workspaces");
 }

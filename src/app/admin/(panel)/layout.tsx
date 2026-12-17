@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { logout } from "@/app/actions/auth";
+import { adminLogout } from "@/app/actions/admin-auth";
 import { requirePlatformAdmin } from "@/lib/admin/auth";
 import { AdminNav, AdminNavFallback } from "./nav-links";
 
@@ -40,10 +40,7 @@ async function AdminAccount() {
   return (
     <div className="flex min-w-0 items-center gap-4 text-sm">
       <span className="hidden truncate text-zinc-300 sm:inline">{session.user.fullName}</span>
-      <Link href="/workspaces" className="text-zinc-300 hover:text-white hover:underline">
-        Về app
-      </Link>
-      <form action={logout}>
+      <form action={adminLogout}>
         <button type="submit" className="text-zinc-300 hover:text-white hover:underline">
           Đăng xuất
         </button>

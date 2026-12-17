@@ -1,10 +1,10 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { adminDb } from "@/db";
 import { platformAdmins } from "@/db/schema";
-import { getSession, type Session } from "@/lib/auth/session";
+import { getAdminSession, type Session } from "@/lib/auth/session";
 
 /**
  * Stayly's own staff, separate from workspace roles (owner/manager/staff are roles
@@ -20,13 +20,13 @@ export const isPlatformAdmin = cache(async (userId: string): Promise<boolean> =>
 });
 
 /**
- * Session of a platform admin. Visitors without a session go to /login; everyone
- * else gets a 404, so the admin area does not reveal that it exists.
- * Checked on every request by every admin query and action, not only by the layout.
+ * Admin-area session of a current platform admin, or redirect to /admin/login.
+ * The admin area has its own login: a landlord session never counts here.
+ * Admin rights are re-checked on every request, so revoking takes effect at once.
+ * Called by every admin query and action, not only by the layout.
  */
 export const requirePlatformAdmin = cache(async (): Promise<Session> => {
-  const session = await getSession();
-  if (!session) redirect("/login?next=/admin");
-  if (!(await isPlatformAdmin(session.user.id))) notFound();
+  const session = await getAdminSession();
+  if (!session || !(await isPlatformAdmin(session.user.id))) redirect("/admin/login");
   return session;
 });
