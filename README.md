@@ -87,6 +87,12 @@ const rooms = await tenantQuery((tx) => tx.select().from(schema.rooms));
 
 Trang nào đọc phiên phải đặt phần đó trong `<Suspense>` (yêu cầu của Cache Components).
 
+### Quên mật khẩu
+
+`/forgot-password` gửi link `/reset-password/<mã>` qua email (Resend, biến `RESEND_API_KEY` và `EMAIL_FROM`). Mã 32 byte ngẫu nhiên, DB (`password_resets`, chỉ admin connection đọc được) chỉ giữ SHA-256; link dùng một lần trong 60 phút. Đặt mật khẩu mới thì mọi link còn lại bị vô hiệu, mọi phiên (cả `/app` lẫn `/admin`) bị đăng xuất, khóa do nhập sai được gỡ, và có email báo đã đổi mật khẩu.
+
+Không lộ email nào có tài khoản: luôn cùng một câu trả lời và mỗi yêu cầu kéo dài ít nhất 1,5 giây. Giới hạn 3 link mỗi email và 10 yêu cầu mỗi IP trong một giờ. Không có `RESEND_API_KEY` thì khi chạy local, email chỉ in ra log; trên production thì ghi lỗi.
+
 ## Người thuê và hợp đồng
 
 - Tạo hợp đồng cho phòng trống hoặc đã cọc: phòng bị khóa (`FOR UPDATE`) trong lúc tạo, nên hai người bấm cùng lúc không tạo được hai hợp đồng. Phòng tự chuyển sang "Đang thuê"; kết thúc hợp đồng thì phòng về "Trống".
@@ -186,7 +192,7 @@ npm run prod:verify-rls   # phải ra "All RLS checks passed."
 **2. Vercel**
 
 1. Import repo GitHub vào Vercel (Framework: Next.js, giữ lệnh build mặc định).
-2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, và thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job tự tạo hóa đơn.
+2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job tự tạo hóa đơn, và `RESEND_API_KEY` (cùng `EMAIL_FROM` nếu đổi người gửi) để gửi email quên mật khẩu.
    `DATABASE_URL` dùng host `-pooler` của Neon (role app, chịu RLS); `DATABASE_ADMIN_URL` là kết nối trực tiếp của role owner.
 3. Deploy. Mỗi lần push lên `main` Vercel tự deploy lại.
 
@@ -228,6 +234,6 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 
 ## Việc tiếp theo
 
-- Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
+- Mời thành viên vào workspace (dùng lại phần gửi email)
 - Casso / payOS (cùng luồng với SePay)
 - Đăng ký Zalo OA và template ZNS

@@ -10,6 +10,10 @@ const schema = z.object({
   DATA_ENCRYPTION_KEY: z.string().optional(),
   /** Vercel Cron sends it as a Bearer token to /api/cron/*. At least 16 characters. */
   CRON_SECRET: z.string().min(16).optional(),
+  /** Resend (resend.com) API key for transactional email. Unset: emails are only logged (dev). */
+  RESEND_API_KEY: z.string().optional(),
+  /** Sender, on a domain verified in Resend. */
+  EMAIL_FROM: z.string().default("Stayly <no-reply@stayly.kivon.tech>"),
 });
 
 export const env = schema.parse(process.env);

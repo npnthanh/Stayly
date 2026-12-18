@@ -16,6 +16,11 @@ export default function LoginPage() {
       <Suspense>
         <LoginForm login={login} />
       </Suspense>
+      <p className="mt-3 text-right text-sm">
+        <Link href="/forgot-password" className="font-medium text-[#1D4FA8] hover:underline">
+          Quên mật khẩu?
+        </Link>
+      </p>
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#EDE8F8] pt-4 text-sm">
         <span className="text-[#5E587A]">Chưa có tài khoản?</span>
         <Link

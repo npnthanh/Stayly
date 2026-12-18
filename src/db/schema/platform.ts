@@ -192,6 +192,26 @@ export const loginAttempts = pgTable(
   (t) => [index().on(t.email, t.createdAt)],
 ).enableRLS();
 
+/**
+ * Link đặt lại mật khẩu gửi qua email. Chỉ lưu SHA-256 của mã; dùng một lần, hết hạn
+ * sau 60 phút. Chỉ admin connection dùng (RLS bật, không có policy).
+ */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text().notNull().unique(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    ip: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.userId, t.createdAt), index().on(t.ip, t.createdAt)],
+).enableRLS();
+
 /** Lịch sử thuê bao Stayly của mỗi workspace. Ghi bởi job billing (admin connection). */
 export const subscriptions = pgTable(
   "subscriptions",

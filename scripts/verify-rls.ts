@@ -124,6 +124,13 @@ async function main() {
       ),
     );
 
+    await check("app role cannot read password reset links or sessions", async () => {
+      const [resets, sess] = await withTenant(app.db, { tenantId: a.id }, (tx) =>
+        Promise.all([tx.select().from(s.passwordResets).limit(1), tx.select().from(s.sessions).limit(1)]),
+      );
+      return resets.length === 0 && sess.length === 0;
+    });
+
     // Stayly admin tables: no policy, so the app role can neither read nor write them.
     const [staff] = await admin.db
       .insert(s.users)

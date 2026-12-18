@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     return [
       // Public invoice pages and renters' contract pages: the token in the URL is the
       // only key. Keep it out of Referer headers, search engines and shared caches.
-      ...["/i/:token", "/r/:token"].map((source) => ({
+      ...["/i/:token", "/r/:token", "/reset-password/:token"].map((source) => ({
         source,
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
