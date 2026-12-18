@@ -31,10 +31,10 @@ export function AdminShell({
         <AdminRouteWatcher onRouteChange={closeDrawer} />
       </Suspense>
 
-      {/* Desktop Left Sidebar — Midnight Indigo #1C1736 harmonized with Stayly palette */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-white/10 bg-[#1C1736] lg:sticky lg:top-0 lg:flex lg:h-dvh print:hidden">
-        <div className="flex h-15 items-center border-b border-white/10 px-4">
-          <Link href="/admin">
+      {/* Desktop Left Sidebar — Light Lavender/White harmonized with Stayly palette */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-[#E4DDF5] bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh print:hidden">
+        <div className="flex h-15 items-center border-b border-[#EDE8F8] bg-gradient-to-r from-[#EEF5FF]/70 via-[#FAF8FE] to-[#FFF4EE]/70 px-4">
+          <Link href="/admin" className="transition-opacity hover:opacity-85">
             <BrandLogo tone="admin" />
           </Link>
         </div>
@@ -43,19 +43,19 @@ export function AdminShell({
           <AdminNav />
         </Suspense>
 
-        <div className="border-t border-white/10 p-3">{accountSlot}</div>
+        <div className="border-t border-[#EDE8F8] bg-[#FAF8FE]/80 p-3">{accountSlot}</div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Tablet & Mobile Topbar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-white/10 bg-[#1C1736] px-3 sm:px-5 lg:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E4DDF5] bg-white/95 px-3 backdrop-blur-sm sm:px-5 lg:hidden print:hidden">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Mở menu quản trị"
               aria-expanded={drawerOpen}
-              className="flex size-10 items-center justify-center rounded-xl text-[#C5BEE0] hover:bg-white/10 hover:text-white"
+              className="flex size-10 items-center justify-center rounded-xl text-[#4C466B] transition-colors hover:bg-[#EDE8F8] hover:text-[#1E1B3A]"
             >
               <Menu className="size-5" strokeWidth={1.75} />
             </button>
@@ -78,9 +78,9 @@ export function AdminShell({
           aria-label="Menu quản trị"
           className="fixed inset-0 z-50 flex lg:hidden print:hidden"
         >
-          <div className="fixed inset-0 bg-[#141029]/60" onClick={closeDrawer} aria-hidden="true" />
-          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-white/10 bg-[#1C1736]">
-            <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
+          <div className="fixed inset-0 bg-[#1E1B3A]/40 backdrop-blur-[2px]" onClick={closeDrawer} aria-hidden="true" />
+          <div className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#E4DDF5] bg-white shadow-xl">
+            <div className="flex h-14 items-center justify-between border-b border-[#EDE8F8] bg-gradient-to-r from-[#EEF5FF]/70 via-[#FAF8FE] to-[#FFF4EE]/70 px-4">
               <Link href="/admin" onClick={closeDrawer}>
                 <BrandLogo tone="admin" />
               </Link>
@@ -88,7 +88,7 @@ export function AdminShell({
                 type="button"
                 onClick={closeDrawer}
                 aria-label="Đóng menu quản trị"
-                className="flex size-10 items-center justify-center rounded-xl text-[#C5BEE0] hover:bg-white/10 hover:text-white"
+                className="flex size-10 items-center justify-center rounded-xl text-[#4C466B] transition-colors hover:bg-[#EDE8F8] hover:text-[#1E1B3A]"
               >
                 <X className="size-5" strokeWidth={1.75} />
               </button>
@@ -96,7 +96,7 @@ export function AdminShell({
             <Suspense fallback={<AdminNavFallback />}>
               <AdminNav onNavigate={closeDrawer} />
             </Suspense>
-            <div className="border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="border-t border-[#EDE8F8] bg-[#FAF8FE]/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {accountSlot}
             </div>
           </div>

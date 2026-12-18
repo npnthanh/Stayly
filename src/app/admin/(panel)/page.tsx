@@ -1,8 +1,8 @@
-import { Building2, DoorOpen, Receipt, Users } from "lucide-react";
+import { ArrowRight, Building2, DoorOpen, Receipt, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, CardHeader, PageHeader, PanelSkeleton, TenantBadge } from "@/components/ui";
+import { ButtonLink, Card, CardHeader, PageHeader, PanelSkeleton, TenantBadge } from "@/components/ui";
 import { overview } from "@/lib/admin/queries";
 import { formatDay } from "@/lib/time";
 import { TENANT_STATUSES } from "@/lib/workspace-status";
@@ -85,7 +85,7 @@ async function Overview() {
             <li key={s}>
               <Link
                 href={`/admin/workspaces?status=${s}`}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E4DDF5] bg-[#FAF8FE] px-3 py-2 text-sm transition-colors hover:border-[#8DB9FD] hover:bg-white"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#E4DDF5] bg-[#FAF8FE] px-3 py-2 text-sm transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-white hover:shadow-[0_4px_12px_-6px_rgba(59,116,232,0.35)] active:translate-y-0 active:scale-[0.98]"
               >
                 <TenantBadge status={s} />
                 <span className="font-semibold tabular-nums text-[#1E1B3A]">{o.statusCounts[s] ?? 0}</span>
@@ -127,9 +127,10 @@ async function Overview() {
           <CardHeader
             title="Mới đăng ký"
             actions={
-              <Link href="/admin/workspaces" className="text-xs font-medium text-[#3B74E8] hover:text-[#2B244D] hover:underline">
-                Xem tất cả
-              </Link>
+              <ButtonLink href="/admin/workspaces" variant="secondary" size="xs" className="group">
+                <span>Xem tất cả</span>
+                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+              </ButtonLink>
             }
           />
           {o.newest.length ? (

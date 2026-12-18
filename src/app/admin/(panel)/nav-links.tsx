@@ -21,7 +21,10 @@ export function AdminNavFallback() {
 
 function NavList({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
   return (
-    <nav aria-label="Quản trị hệ thống" className="flex flex-1 flex-col gap-1 px-3 py-3.5">
+    <nav aria-label="Quản trị hệ thống" className="flex flex-1 flex-col gap-1 px-3 py-4">
+      <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-[#8A83A8] uppercase">
+        Quản trị nền tảng
+      </p>
       {LINKS.map((l) => {
         const Icon = l.icon;
         const active = pathname !== null && (pathname === l.href || (l.prefix !== null && pathname.startsWith(l.prefix)));
@@ -31,11 +34,19 @@ function NavList({ pathname, onNavigate }: { pathname: string | null; onNavigate
             href={l.href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors ${
-              active ? "bg-white/12 text-white" : "text-[#C5BEE0] hover:bg-white/6 hover:text-white"
+            className={`group flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-all duration-150 ${
+              active
+                ? "bg-[#2B244D] text-white shadow-[0_6px_16px_-8px_rgba(43,36,77,0.55)]"
+                : "text-[#4C466B] hover:bg-[#EDE8F8]/80 hover:text-[#1E1B3A]"
             }`}
           >
-            <Icon className={`size-[18px] shrink-0 ${active ? "text-[#F5B69E]" : "text-[#8DB9FD]/80"}`} strokeWidth={1.75} aria-hidden="true" />
+            <Icon
+              className={`size-[18px] shrink-0 transition-colors ${
+                active ? "text-[#F5B69E]" : "text-[#6C668A] group-hover:text-[#3B74E8]"
+              }`}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{l.label}</span>
           </Link>
         );

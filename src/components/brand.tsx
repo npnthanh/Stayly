@@ -42,14 +42,10 @@ export function BrandLogo({
     <span className="inline-flex items-center gap-2.5">
       <BrandMark tone={tone} size={compact ? "sm" : "md"} />
       {!compact ? (
-        <span
-          className={`text-[15px] font-semibold tracking-[-0.025em] ${
-            tone === "admin" ? "text-white" : "text-[#1E1B3A]"
-          }`}
-        >
+        <span className="inline-flex items-center text-[15px] font-semibold tracking-[-0.025em] text-[#1E1B3A]">
           Stayly
           {tone === "admin" ? (
-            <span className="ml-2 rounded-md bg-[#F5B69E]/20 px-1.5 py-0.5 text-[11px] font-medium text-[#F5B69E]">
+            <span className="ml-2 rounded-full border border-[#F5B69E] bg-[#FDE6DC] px-2 py-0.5 text-[11px] font-semibold text-[#9C3F1E]">
               Admin
             </span>
           ) : null}

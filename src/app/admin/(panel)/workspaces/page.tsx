@@ -86,17 +86,19 @@ async function WorkspaceTable({ searchParams }: { searchParams: Promise<Record<s
         </button>
       </form>
 
-      <p className="text-xs text-[#6C668A]">
-        {total} workspace{q || status ? " khớp bộ lọc" : ""}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[#6C668A]">
+        <span>
+          {total} workspace{q || status ? " khớp bộ lọc" : ""}
+        </span>
         {q || status ? (
-          <>
-            {" · "}
-            <Link href="/admin/workspaces" className="font-medium text-[#3B74E8] hover:underline">
-              Bỏ lọc
-            </Link>
-          </>
+          <Link
+            href="/admin/workspaces"
+            className="inline-flex h-7 items-center rounded-lg border border-[#D8CEF2] bg-white px-2.5 text-xs font-medium text-[#2B244D] transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-[#EEF5FF] active:scale-[0.98]"
+          >
+            Bỏ lọc
+          </Link>
         ) : null}
-      </p>
+      </div>
 
       {/* Mobile Cards */}
       <ul className="flex flex-col gap-2.5 md:hidden">
