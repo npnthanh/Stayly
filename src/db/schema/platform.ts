@@ -97,6 +97,8 @@ export type TenantSettings = {
   invoiceRoundingStep?: number; // e.g. 1000 => làm tròn tới 1.000đ
   defaultPaymentDueDays?: number;
   znsEnabled?: boolean;
+  /** Monthly job: off (default), create drafts, or create and issue them. */
+  autoInvoice?: "off" | "draft" | "issue";
 };
 
 /** Reusable tenant_id column for every tenant-owned table. */

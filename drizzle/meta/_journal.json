@@ -43,6 +43,13 @@
       "when": 1797574003293,
       "tag": "0005_contract_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797581835423,
+      "tag": "0006_invoice_auto_runs",
+      "breakpoints": true
     }
   ]
 }

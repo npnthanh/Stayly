@@ -8,6 +8,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -158,5 +159,29 @@ export const invoiceLines = pgTable(
       foreignColumns: [meterReadings.tenantId, meterReadings.id],
     }),
     tenantIsolation("invoice_lines"),
+  ],
+);
+
+/**
+ * One row per contract and period that the monthly job has already handled. The job
+ * never drafts a second invoice for a pair listed here, so a draft the landlord deleted
+ * (or an invoice they voided) is not quietly recreated the next morning.
+ */
+export const invoiceAutoRuns = pgTable(
+  "invoice_auto_runs",
+  {
+    tenantId: tenantId(),
+    contractId: uuid().notNull(),
+    period: date().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.contractId, t.period] }),
+    foreignKey({
+      name: "invoice_auto_runs_contract_fk",
+      columns: [t.tenantId, t.contractId],
+      foreignColumns: [contracts.tenantId, contracts.id],
+    }).onDelete("cascade"),
+    tenantIsolation("invoice_auto_runs"),
   ],
 );

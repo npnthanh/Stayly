@@ -9,6 +9,8 @@ import { BankAccountForm, InvoiceSettingsForm } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Cài đặt · Stayly" };
 
+const AUTO_LABEL = { off: "tắt", draft: "tạo nháp", issue: "tạo và phát hành luôn" } as const;
+
 export default function SettingsPage() {
   return (
     <>
@@ -87,10 +89,12 @@ async function Settings() {
         <CardHeader title="Hóa đơn" />
         <div className="p-5">
           {isOwner ? (
-            <InvoiceSettingsForm roundingStep={settings.invoiceRoundingStep ?? 1} />
+            <InvoiceSettingsForm roundingStep={settings.invoiceRoundingStep ?? 1} autoInvoice={settings.autoInvoice ?? "off"} />
           ) : (
             <p className="text-sm text-zinc-600">
               Làm tròn tổng: {settings.invoiceRoundingStep && settings.invoiceRoundingStep > 1 ? `tới ${settings.invoiceRoundingStep} đ` : "không"}.
+              <br />
+              Tự tạo hóa đơn hằng tháng: {AUTO_LABEL[settings.autoInvoice ?? "off"]}.
             </p>
           )}
         </div>

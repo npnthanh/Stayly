@@ -102,6 +102,19 @@ async function main() {
       return rows.length === 0;
     });
 
+    // A new tenant-owned table without RLS (or without a policy for the app) would leak.
+    await check("every table with tenant_id has RLS on and a tenant policy", async () => {
+      const { rows } = await admin.pool.query<{ table_name: string }>(`
+        select c.table_name from information_schema.columns c
+        join pg_class t on t.relname = c.table_name and t.relnamespace = 'public'::regnamespace
+        where c.table_schema = 'public' and c.column_name = 'tenant_id'
+          and (not t.relrowsecurity
+               or (c.table_name not in ('platform_audit_logs')
+                   and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.table_name)))`);
+      if (rows.length) console.log(`      missing: ${rows.map((r) => r.table_name).join(", ")}`);
+      return rows.length === 0;
+    });
+
     await check("app role cannot modify plans", async () =>
       rejects(() =>
         withTenant(app.db, { tenantId: a.id }, async (tx) => {

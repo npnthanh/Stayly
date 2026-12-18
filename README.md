@@ -108,6 +108,15 @@ Quy trình mỗi tháng:
 
 Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tròn tổng theo `tenants.settings.invoiceRoundingStep` (mặc định không làm tròn). Mọi thao tác đều ghi `audit_logs`.
 
+### Tự tạo hóa đơn hằng tháng
+
+Chủ trọ bật trong Cài đặt → Hóa đơn (`tenants.settings.autoInvoice`): **tắt** (mặc định), **tạo nháp**, hoặc **tạo và phát hành luôn**.
+
+- Vercel Cron gọi `/api/cron/invoices` mỗi ngày lúc 01:00 UTC (8–9 giờ sáng giờ Việt Nam; gói Hobby có thể lệch trong vòng một giờ). Route chỉ chạy khi có header `Authorization: Bearer $CRON_SECRET`.
+- Từ ngày chốt số của từng nhà đến hết tháng, job tạo hóa đơn tháng hiện tại cho hợp đồng chưa có hóa đơn. Phòng chưa chốt số điện nước được thử lại sáng hôm sau.
+- Mỗi hợp đồng chỉ được tạo tự động một lần mỗi tháng (bảng `invoice_auto_runs`), nên nháp chủ trọ đã xóa hay hóa đơn đã hủy không bị tạo lại. Nút "Tạo hóa đơn" bấm tay vẫn tạo được.
+- Bỏ qua workspace bị khóa. Mỗi workspace chạy trong transaction RLS riêng; lỗi ở một workspace không chặn các workspace khác. Mỗi lần tạo được ghi `audit_logs` (`invoices.auto_generate`, người thực hiện trống = hệ thống); trang Hóa đơn hiện lần chạy gần nhất.
+
 ## Gửi hóa đơn cho người thuê
 
 - Chủ trọ nhập **tài khoản nhận tiền** ở `/app/settings` (chỉ role owner sửa được). Tiền chuyển thẳng vào tài khoản này; Stayly không giữ tiền.
@@ -167,7 +176,7 @@ npm run prod:verify-rls   # phải ra "All RLS checks passed."
 **2. Vercel**
 
 1. Import repo GitHub vào Vercel (Framework: Next.js, giữ lệnh build mặc định).
-2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`.
+2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, và thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job tự tạo hóa đơn.
    `DATABASE_URL` dùng host `-pooler` của Neon (role app, chịu RLS); `DATABASE_ADMIN_URL` là kết nối trực tiếp của role owner.
 3. Deploy. Mỗi lần push lên `main` Vercel tự deploy lại.
 
@@ -210,5 +219,5 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 ## Việc tiếp theo
 
 - Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
-- Tự tạo hóa đơn theo ngày chốt của từng nhà (pg-boss), webhook SePay/Casso và khớp thanh toán
+- Webhook SePay/Casso và khớp thanh toán
 - Đăng ký Zalo OA và template ZNS

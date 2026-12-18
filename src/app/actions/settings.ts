@@ -59,17 +59,28 @@ export async function saveBankAccount(_prev: FormState, formData: FormData): Pro
 }
 
 const ROUNDING = ["1", "500", "1000"] as const;
+const AUTO = ["off", "draft", "issue"] as const;
 
 export async function saveInvoiceSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   const { session, workspace } = await requireRole("owner");
   const step = z.enum(ROUNDING).safeParse(formData.get("roundingStep"));
-  if (!step.success) return { fieldErrors: { roundingStep: "Chọn cách làm tròn." }, values: formValues(formData) };
+  const auto = z.enum(AUTO).safeParse(formData.get("autoInvoice"));
+  if (!step.success || !auto.success) {
+    return {
+      fieldErrors: {
+        ...(step.success ? {} : { roundingStep: "Chọn cách làm tròn." }),
+        ...(auto.success ? {} : { autoInvoice: "Chọn cách tạo hóa đơn." }),
+      },
+      values: formValues(formData),
+    };
+  }
+  const next = { invoiceRoundingStep: Number(step.data), autoInvoice: auto.data };
 
   await tenantQuery(async (tx) => {
     const [t] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, workspace.id)).for("update");
     await tx
       .update(tenants)
-      .set({ settings: { ...t?.settings, invoiceRoundingStep: Number(step.data) } })
+      .set({ settings: { ...t?.settings, ...next } })
       .where(eq(tenants.id, workspace.id));
     await audit(tx, {
       tenantId: workspace.id,
@@ -77,7 +88,7 @@ export async function saveInvoiceSettings(_prev: FormState, formData: FormData):
       action: "settings.invoice",
       entity: "tenant",
       entityId: workspace.id,
-      data: { invoiceRoundingStep: Number(step.data) },
+      data: next,
     });
   });
   refresh();

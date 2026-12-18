@@ -53,7 +53,7 @@ export function BankAccountForm({
   );
 }
 
-export function InvoiceSettingsForm({ roundingStep }: { roundingStep: number }) {
+export function InvoiceSettingsForm({ roundingStep, autoInvoice }: { roundingStep: number; autoInvoice: string }) {
   const [state, action, pending] = useActionState(saveInvoiceSettings, null);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
@@ -69,6 +69,18 @@ export function InvoiceSettingsForm({ roundingStep }: { roundingStep: number }) 
         <option value="1">Không làm tròn</option>
         <option value="500">Tới 500 đ</option>
         <option value="1000">Tới 1.000 đ</option>
+      </SelectField>
+      <SelectField
+        label="Tự tạo hóa đơn hằng tháng"
+        name="autoInvoice"
+        defaultValue={state?.values?.autoInvoice ?? autoInvoice}
+        error={state?.fieldErrors?.autoInvoice}
+        hint="Chạy mỗi sáng khoảng 8 giờ. Mỗi nhà bắt đầu từ ngày chốt số của nhà đó; phòng chưa chốt số điện nước sẽ được tạo vào sáng hôm sau khi đã chốt."
+        className="sm:max-w-md"
+      >
+        <option value="off">Tắt, tôi tự bấm tạo</option>
+        <option value="draft">Tạo hóa đơn nháp để tôi xem rồi phát hành</option>
+        <option value="issue">Tạo và phát hành luôn</option>
       </SelectField>
       <div>
         <SubmitButton pending={pending} pendingText="Đang lưu…">

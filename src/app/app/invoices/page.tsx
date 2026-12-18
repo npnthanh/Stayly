@@ -5,10 +5,10 @@ import { issueAllDrafts } from "@/app/actions/billing";
 import { Card, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { parsePeriodParam, periodLabel, periodOf, periodParam } from "@/lib/billing/period";
-import { debtSummary, listInvoices } from "@/lib/billing/queries";
+import { autoInvoiceStatus, debtSummary, listInvoices } from "@/lib/billing/queries";
 import { formatVnd } from "@/lib/money";
 import { formatDate } from "@/lib/renters/normalize";
-import { todayInVietnam } from "@/lib/time";
+import { formatDateTime, todayInVietnam } from "@/lib/time";
 import { PeriodPicker } from "../period-picker";
 import { ActionButton, GenerateInvoicesForm } from "./invoice-tools";
 
@@ -36,7 +36,7 @@ async function Invoices({ searchParams }: { searchParams: Promise<Record<string,
   const view = sp.view === "debt" ? "debt" : "period";
   const period = parsePeriodParam(sp.period) ?? periodOf(today);
   const canEdit = workspace.role !== "staff";
-  const [list, debt] = await Promise.all([listInvoices(view, period), debtSummary()]);
+  const [list, debt, auto] = await Promise.all([listInvoices(view, period), debtSummary(), autoInvoiceStatus(period)]);
 
   const tabs = [
     { key: "period", label: `Theo kỳ`, href: `/app/invoices?period=${periodParam(period)}` },
@@ -105,6 +105,7 @@ async function Invoices({ searchParams }: { searchParams: Promise<Record<string,
                   Tính tiền phòng kỳ {periodLabel(period)} (tháng đầu, tháng cuối tính theo ngày), dịch vụ và điện nước đã chốt.
                   Hóa đơn tạo ra ở dạng nháp.
                 </p>
+                <AutoInvoiceNote mode={auto.mode} last={auto.last} isOwner={workspace.role === "owner"} />
               </div>
               {drafts.length ? (
                 <ActionButton action={issueAllDrafts.bind(null, period)} pendingText="Đang phát hành…" variant="secondary">
@@ -177,5 +178,33 @@ async function Invoices({ searchParams }: { searchParams: Promise<Record<string,
         </Card>
       )}
     </>
+  );
+}
+
+function AutoInvoiceNote({
+  mode,
+  last,
+  isOwner,
+}: {
+  mode: "off" | "draft" | "issue";
+  last: { at: Date; data: { created: number; issued: number } } | null;
+  isOwner: boolean;
+}) {
+  const settings = isOwner ? (
+    <Link href="/app/settings" className="font-medium text-zinc-900 underline underline-offset-2">
+      {mode === "off" ? "Bật trong Cài đặt" : "Đổi trong Cài đặt"}
+    </Link>
+  ) : null;
+  if (mode === "off") {
+    return <p className="mt-2 text-sm text-zinc-500">Tự tạo hóa đơn hằng tháng đang tắt. {settings}</p>;
+  }
+  return (
+    <p className="mt-2 text-sm text-emerald-800">
+      Tự tạo hóa đơn đang bật ({mode === "issue" ? "tạo và phát hành luôn" : "tạo nháp"}): mỗi sáng từ ngày chốt số của từng nhà.
+      {last
+        ? ` Lần gần nhất ${formatDateTime(last.at)}: tạo ${last.data.created} hóa đơn${last.data.issued ? `, phát hành ${last.data.issued}` : ""}.`
+        : ""}{" "}
+      {settings}
+    </p>
   );
 }

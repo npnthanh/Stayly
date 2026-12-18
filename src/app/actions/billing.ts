@@ -1,19 +1,16 @@
 "use server";
 
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Tx } from "@/db";
 import {
-  contracts,
   invoiceLines,
   invoices,
   meterReadings,
   paymentAllocations,
   payments,
-  properties,
-  rooms,
 } from "@/db/schema";
 import { requireRole, tenantQuery } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
@@ -21,17 +18,17 @@ import { parseMeterValue } from "@/lib/billing/build";
 import {
   MANUAL,
   computeContractInvoice,
+  draftInvoices,
   lineRows,
   lockInvoicing,
+  markIssued,
   refreshTotals,
   roundingStep,
-  withoutInvoice,
 } from "@/lib/billing/generate";
-import { addDays, invoiceCode, parsePeriodParam, periodLabel } from "@/lib/billing/period";
-import { coversPeriod, loadReadingSheet } from "@/lib/billing/sheet";
+import { parsePeriodParam, periodLabel } from "@/lib/billing/period";
+import { loadReadingSheet } from "@/lib/billing/sheet";
 import { invalid, money, optionalText, read, requiredDate } from "@/lib/form-fields";
 import { formValues } from "@/lib/forms";
-import { generatePaymentRef, generatePublicToken } from "@/lib/payments/reference";
 import { formatNumber, formatVnd } from "@/lib/money";
 import { formatDate } from "@/lib/renters/normalize";
 import { todayInVietnam } from "@/lib/time";
@@ -142,68 +139,21 @@ export async function generateInvoices(_prev: GenerateState, formData: FormData)
 
   const outcome = await tenantQuery(async (tx) => {
     await lockInvoicing(tx, workspace.id);
-    const step = await roundingStep(tx);
-
-    const todo = await tx
-      .select({ id: contracts.id, roomId: contracts.roomId, roomCode: rooms.code, propertyName: properties.name })
-      .from(contracts)
-      .innerJoin(rooms, eq(rooms.id, contracts.roomId))
-      .innerJoin(properties, eq(properties.id, rooms.propertyId))
-      .where(and(coversPeriod(period), withoutInvoice(period)))
-      .orderBy(properties.name, rooms.code);
-
-    let seq = await lastInvoiceSeq(tx, period);
-    const skipped: string[] = [];
-    let created = 0;
-
-    for (const c of todo) {
-      const computed = await computeContractInvoice(tx, c.id, period, step);
-      if ("problem" in computed) {
-        skipped.push(`${c.propertyName} · phòng ${c.roomCode}: ${computed.problem}`);
-        continue;
-      }
-      seq += 1;
-      const [inv] = await tx
-        .insert(invoices)
-        .values({
-          tenantId: workspace.id,
-          contractId: c.id,
-          roomId: c.roomId,
-          code: invoiceCode(period, seq),
-          period,
-          status: "draft",
-          publicToken: generatePublicToken(),
-          paymentRef: generatePaymentRef(),
-        })
-        .returning({ id: invoices.id });
-      await tx.insert(invoiceLines).values(lineRows(workspace.id, inv.id, computed.lines));
-      await refreshTotals(tx, inv.id);
-      created += 1;
-    }
-
-    if (created) {
+    const { created, skipped } = await draftInvoices(tx, workspace.id, period);
+    if (created.length) {
       await audit(tx, {
         tenantId: workspace.id,
         actorUserId: session.user.id,
         action: "invoices.generate",
         entity: "invoice",
-        data: { period, created, skipped: skipped.length },
+        data: { period, created: created.length, skipped: skipped.length },
       });
     }
-    return { created, skipped };
+    return { created: created.length, skipped };
   });
 
   refresh();
   return { ...outcome, period };
-}
-
-async function lastInvoiceSeq(tx: Tx, period: string): Promise<number> {
-  const prefix = invoiceCode(period, 0).slice(0, -4); // "HDN-202612-"
-  const [{ max }] = await tx
-    .select({ max: sql<number>`coalesce(max(nullif(split_part(${invoices.code}, '-', 3), '')::int), 0)` })
-    .from(invoices)
-    .where(like(invoices.code, `${prefix}%`));
-  return Number(max);
 }
 
 /* -------------------------------- drafts -------------------------------- */
@@ -352,15 +302,7 @@ export async function deleteDraft(invoiceId: string): Promise<FormState> {
 
 async function issueOne(tx: Tx, inv: typeof invoices.$inferSelect, today: string) {
   if (inv.total <= 0) throw new UserError(`Hóa đơn ${inv.code} chưa có khoản nào cần thu.`);
-  const [prop] = await tx
-    .select({ dueDays: properties.paymentDueDays })
-    .from(rooms)
-    .innerJoin(properties, eq(properties.id, rooms.propertyId))
-    .where(eq(rooms.id, inv.roomId));
-  await tx
-    .update(invoices)
-    .set({ status: "issued", issueDate: today, dueDate: addDays(today, prop?.dueDays ?? 5), issuedAt: new Date() })
-    .where(eq(invoices.id, inv.id));
+  await markIssued(tx, inv, today);
 }
 
 export async function issueInvoice(invoiceId: string): Promise<FormState> {

@@ -1,9 +1,23 @@
 import "server-only";
-import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, like, ne, notInArray, sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
-import { contractServices, contracts, invoiceLines, invoices, meterReadings, services, tenants } from "@/db/schema";
+import {
+  contractServices,
+  contracts,
+  invoiceAutoRuns,
+  invoiceLines,
+  invoices,
+  meterReadings,
+  properties,
+  rooms,
+  services,
+  tenants,
+} from "@/db/schema";
+import { generatePaymentRef, generatePublicToken } from "@/lib/payments/reference";
 import { buildInvoiceInput } from "./build";
 import { calculateInvoice, type InvoiceLine } from "./calc";
+import { addDays, invoiceCode } from "./period";
+import { coversPeriod } from "./sheet";
 
 /** Serializes invoice creation inside one workspace, so codes and "one per period" never race. */
 export async function lockInvoicing(tx: Tx, tenantId: string) {
@@ -135,4 +149,95 @@ export function withoutInvoice(period: string) {
     contracts.id,
     sql`(select ${invoices.contractId} from ${invoices} where ${invoices.period} = ${period} and ${invoices.status} <> 'void')`,
   );
+}
+
+/** Highest sequence number used in this period's invoice codes. */
+export async function lastInvoiceSeq(tx: Tx, period: string): Promise<number> {
+  const prefix = invoiceCode(period, 0).slice(0, -4); // "HDN-202612-"
+  const [{ max }] = await tx
+    .select({ max: sql<number>`coalesce(max(nullif(split_part(${invoices.code}, '-', 3), '')::int), 0)` })
+    .from(invoices)
+    .where(like(invoices.code, `${prefix}%`));
+  return Number(max);
+}
+
+export type DraftOutcome = { created: { id: string; total: number }[]; skipped: string[] };
+
+/**
+ * Drafts an invoice for every contract that covers the period and has no live invoice
+ * for it yet. Call inside lockInvoicing. Every contract drafted here is also marked in
+ * invoice_auto_runs, so the monthly job (`auto: true`) never drafts it a second time,
+ * even after the landlord deleted that draft on purpose.
+ */
+export async function draftInvoices(
+  tx: Tx,
+  tenantId: string,
+  period: string,
+  opts: { propertyIds?: string[]; auto?: boolean } = {},
+): Promise<DraftOutcome> {
+  if (opts.propertyIds && !opts.propertyIds.length) return { created: [], skipped: [] };
+  const step = await roundingStep(tx);
+
+  const todo = await tx
+    .select({ id: contracts.id, roomId: contracts.roomId, roomCode: rooms.code, propertyName: properties.name })
+    .from(contracts)
+    .innerJoin(rooms, eq(rooms.id, contracts.roomId))
+    .innerJoin(properties, eq(properties.id, rooms.propertyId))
+    .where(
+      and(
+        coversPeriod(period),
+        withoutInvoice(period),
+        opts.propertyIds ? inArray(properties.id, opts.propertyIds) : undefined,
+        opts.auto
+          ? notInArray(
+              contracts.id,
+              sql`(select ${invoiceAutoRuns.contractId} from ${invoiceAutoRuns} where ${invoiceAutoRuns.period} = ${period})`,
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(properties.name, rooms.code);
+
+  let seq = await lastInvoiceSeq(tx, period);
+  const outcome: DraftOutcome = { created: [], skipped: [] };
+
+  for (const c of todo) {
+    const computed = await computeContractInvoice(tx, c.id, period, step);
+    if ("problem" in computed) {
+      outcome.skipped.push(`${c.propertyName} · phòng ${c.roomCode}: ${computed.problem}`);
+      continue;
+    }
+    seq += 1;
+    const [inv] = await tx
+      .insert(invoices)
+      .values({
+        tenantId,
+        contractId: c.id,
+        roomId: c.roomId,
+        code: invoiceCode(period, seq),
+        period,
+        status: "draft",
+        publicToken: generatePublicToken(),
+        paymentRef: generatePaymentRef(),
+      })
+      .returning({ id: invoices.id });
+    await tx.insert(invoiceLines).values(lineRows(tenantId, inv.id, computed.lines));
+    const total = await refreshTotals(tx, inv.id);
+    await tx.insert(invoiceAutoRuns).values({ tenantId, contractId: c.id, period }).onConflictDoNothing();
+    outcome.created.push({ id: inv.id, total });
+  }
+  return outcome;
+}
+
+/** Issues a draft: today's date, due after the property's grace days. Caller checks total > 0. */
+export async function markIssued(tx: Tx, inv: { id: string; roomId: string }, today: string) {
+  const [prop] = await tx
+    .select({ dueDays: properties.paymentDueDays })
+    .from(rooms)
+    .innerJoin(properties, eq(properties.id, rooms.propertyId))
+    .where(eq(rooms.id, inv.roomId));
+  await tx
+    .update(invoices)
+    .set({ status: "issued", issueDate: today, dueDate: addDays(today, prop?.dueDays ?? 5), issuedAt: new Date() })
+    .where(eq(invoices.id, inv.id));
 }

@@ -13,9 +13,11 @@ import {
   properties,
   renters,
   rooms,
+  tenants,
 } from "@/db/schema";
 import { tenantQuery } from "@/lib/auth/dal";
 import { parseId } from "@/lib/properties/queries";
+import { lastAutoRun } from "./auto";
 import { UNPAID_STATUSES } from "./labels";
 import { loadReadingSheet } from "./sheet";
 
@@ -163,4 +165,13 @@ export function propertyOptions() {
   return tenantQuery((tx) =>
     tx.select({ id: properties.id, name: properties.name }).from(properties).orderBy(asc(properties.name)),
   );
+}
+
+/** Whether the monthly job is on for this workspace, and what it did for the period. */
+export async function autoInvoiceStatus(period: string) {
+  return tenantQuery(async (tx) => {
+    const [t] = await tx.select({ settings: tenants.settings }).from(tenants).limit(1);
+    const mode = t?.settings?.autoInvoice ?? "off";
+    return { mode, last: mode === "off" ? null : await lastAutoRun(tx, period) };
+  });
 }
