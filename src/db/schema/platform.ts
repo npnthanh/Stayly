@@ -125,6 +125,9 @@ export const users = pgTable(
     fullName: text().notNull(),
     /** Auth provider will decide; kept nullable for OTP / OAuth logins. */
     passwordHash: text(),
+    /** Phiên bản Điều khoản + Chính sách bảo mật đã đồng ý (src/lib/legal.ts) và lúc đồng ý. */
+    termsVersion: text(),
+    termsAcceptedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [

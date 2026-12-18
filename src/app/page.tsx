@@ -409,6 +409,12 @@ export default function Home() {
             <Link href="/signup" className="hover:text-[#1E1B3A]">
               Đăng ký dùng thử
             </Link>
+            <Link href="/terms" className="hover:text-[#1E1B3A]">
+              Điều khoản
+            </Link>
+            <Link href="/privacy" className="hover:text-[#1E1B3A]">
+              Bảo mật
+            </Link>
           </div>
         </div>
       </footer>

@@ -1,9 +1,11 @@
 import "server-only";
+import * as Sentry from "@sentry/nextjs";
 import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { adminDb, withTenant, type Tx } from "@/db";
 import { memberships, tenants } from "@/db/schema";
+import { TERMS_VERSION } from "@/lib/legal";
 import { isBillingLocked, isLocked } from "@/lib/workspace-status";
 import { getSession, type Session } from "./session";
 
@@ -22,10 +24,15 @@ export type Workspace = {
   role: (typeof memberships.$inferSelect)["role"];
 };
 
-/** Logged-in session, or redirect to /login. */
+/**
+ * Logged-in session, or redirect to /login. Accounts that have not accepted the current
+ * Terms and Privacy Policy are sent to /accept-terms first.
+ */
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) redirect("/login");
+  Sentry.setUser({ id: session.user.id });
+  if (session.user.termsVersion !== TERMS_VERSION) redirect("/accept-terms");
   return session;
 }
 

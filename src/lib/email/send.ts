@@ -1,5 +1,6 @@
 import "server-only";
 import { env } from "@/env";
+import { reportError, reportProblem } from "@/lib/observability/report";
 
 export type Email = { to: string; subject: string; text: string; html: string };
 
@@ -11,7 +12,7 @@ export type Email = { to: string; subject: string; text: string; html: string };
 export async function sendEmail(email: Email): Promise<boolean> {
   if (!env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
-      console.error("[email] RESEND_API_KEY is not set; email not sent:", email.subject);
+      reportProblem("email", "RESEND_API_KEY is not set; email not sent");
       return false;
     }
     console.log(`[email] (dev, not sent) to=${email.to} subject=${email.subject}\n${email.text}`);
@@ -25,12 +26,12 @@ export async function sendEmail(email: Email): Promise<boolean> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      console.error("[email] Resend refused:", res.status, (await res.text()).slice(0, 300));
+      reportProblem("email", `Resend refused: ${res.status} ${(await res.text()).slice(0, 300)}`);
       return false;
     }
     return true;
   } catch (err) {
-    console.error("[email] Resend unreachable:", err);
+    reportError("email", err);
     return false;
   }
 }

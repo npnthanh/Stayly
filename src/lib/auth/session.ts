@@ -60,7 +60,7 @@ export async function createSession(
 export type Session = {
   sessionId: string;
   activeTenantId: string | null;
-  user: { id: string; email: string; fullName: string };
+  user: { id: string; email: string; fullName: string; termsVersion: string | null };
 };
 
 async function readSession(scope: SessionScope): Promise<Session | null> {
@@ -74,6 +74,7 @@ async function readSession(scope: SessionScope): Promise<Session | null> {
       id: users.id,
       email: users.email,
       fullName: users.fullName,
+      termsVersion: users.termsVersion,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -85,7 +86,7 @@ async function readSession(scope: SessionScope): Promise<Session | null> {
   return {
     sessionId: row.sessionId,
     activeTenantId: row.activeTenantId,
-    user: { id: row.id, email: row.email, fullName: row.fullName },
+    user: { id: row.id, email: row.email, fullName: row.fullName, termsVersion: row.termsVersion },
   };
 }
 

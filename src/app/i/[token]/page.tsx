@@ -9,6 +9,7 @@ import { formatNumber, formatVnd } from "@/lib/money";
 import { vietQrImageUrl } from "@/lib/payments/reference";
 import { formatDate } from "@/lib/renters/normalize";
 import { todayInVietnam } from "@/lib/time";
+import Link from "next/link";
 
 // The token in the URL is the only key to this page: keep it out of search engines
 // and out of the Referer sent to other sites (the QR image is served by vietqr.io).
@@ -25,7 +26,12 @@ export default function PublicInvoicePage({ params }: PageProps<"/i/[token]">) {
         <Suspense fallback={<div className="h-[520px] animate-pulse rounded-2xl bg-[#EDE8F8]" aria-hidden="true" />}>
           <PublicInvoice params={params} />
         </Suspense>
-        <p className="mt-6 text-center text-xs text-[#6C668A] print:hidden">Hóa đơn gửi qua Stayly</p>
+        <p className="mt-6 text-center text-xs text-[#6C668A] print:hidden">
+          Hóa đơn gửi qua Stayly ·{" "}
+          <Link href="/privacy#nguoi-thue" className="underline hover:text-[#1E1B3A]">
+            Chính sách bảo mật
+          </Link>
+        </p>
       </div>
     </main>
   );

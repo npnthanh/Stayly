@@ -1,5 +1,6 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminDb } from "@/db";
@@ -7,10 +8,11 @@ import { users } from "@/db/schema";
 import { listWorkspaces, safeNextPath } from "@/lib/auth/dal";
 import { checkCredentials } from "@/lib/auth/credentials";
 import { hashPassword, passwordProblem } from "@/lib/auth/password";
-import { createSession, destroySession } from "@/lib/auth/session";
+import { createSession, destroySession, getSession } from "@/lib/auth/session";
 import { createWorkspace } from "@/lib/auth/workspaces";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { zodFieldErrors as fieldErrors } from "@/lib/forms";
+import { TERMS_VERSION } from "@/lib/legal";
 import type { FormState } from "./form-state";
 
 const signupSchema = z.object({
@@ -21,6 +23,7 @@ const signupSchema = z.object({
     if (problem) ctx.addIssue({ code: "custom", message: problem });
   }),
   workspaceName: z.string().trim().min(2, "Nhập tên nhà trọ hoặc công ty.").max(100),
+  acceptTerms: z.literal("on", "Bạn cần đồng ý Điều khoản sử dụng và Chính sách bảo mật để tạo tài khoản."),
 });
 
 export async function signup(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -36,7 +39,10 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
   let result: { userId: string; tenantId: string };
   try {
     result = await adminDb.transaction(async (tx) => {
-      const [user] = await tx.insert(users).values({ email, fullName, passwordHash }).returning({ id: users.id });
+      const [user] = await tx
+        .insert(users)
+        .values({ email, fullName, passwordHash, termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() })
+        .returning({ id: users.id });
       const tenant = await createWorkspace(tx, { name: workspaceName, ownerUserId: user.id });
       return { userId: user.id, tenantId: tenant.id };
     });
@@ -74,4 +80,17 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
 export async function logout(): Promise<void> {
   await destroySession();
   redirect("/login");
+}
+
+/** An existing account accepts the current Terms and Privacy Policy (see requireSession). */
+export async function acceptTerms(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (formData.get("acceptTerms") !== "on") {
+    return { fieldErrors: { acceptTerms: "Đánh dấu ô đồng ý để tiếp tục dùng Stayly." } };
+  }
+  await adminDb.update(users).set({ termsVersion: TERMS_VERSION, termsAcceptedAt: new Date() }).where(eq(users.id, session.user.id));
+  // Navigate from the browser: a redirect() here would render the next page with this
+  // request's cached session, which still has the old terms version.
+  return { message: "Cảm ơn bạn. Đang mở Stayly…", redirectTo: session.activeTenantId ? "/app" : "/workspaces" };
 }

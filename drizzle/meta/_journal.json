@@ -64,6 +64,13 @@
       "when": 1797618252873,
       "tag": "0008_subscription_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797620247449,
+      "tag": "0009_legal_consent",
+      "breakpoints": true
     }
   ]
 }

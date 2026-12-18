@@ -80,8 +80,16 @@ const renterSchema = z.object({
       return v.toLowerCase();
     }),
   notes: optionalText(1000),
+  /** "on" when the landlord confirms the renter agreed to their ID number being stored. */
+  idConsent: z.string(),
+  /** "on" to erase the stored ID number (edit form only). */
+  clearIdNumber: z.string(),
+}).superRefine((v, ctx) => {
+  if (v.idNumber && v.idConsent !== "on") {
+    ctx.addIssue({ code: "custom", path: ["idConsent"], message: "Xác nhận người thuê đã đồng ý cho lưu số CCCD, hoặc để trống ô CCCD." });
+  }
 });
-const RENTER_FIELDS = ["fullName", "phone", "idNumber", "dateOfBirth", "idIssuedDate", "permanentAddress", "email", "notes"];
+const RENTER_FIELDS = ["fullName", "phone", "idNumber", "dateOfBirth", "idIssuedDate", "permanentAddress", "email", "notes", "idConsent", "clearIdNumber"];
 
 /** Renter fields are prefixed "r_" inside the contract form. */
 function readRenter(formData: FormData, prefix = "") {
@@ -89,10 +97,17 @@ function readRenter(formData: FormData, prefix = "") {
   return Object.fromEntries(RENTER_FIELDS.map((f) => [f, raw[prefix + f]]));
 }
 
-function renterValues(data: z.infer<typeof renterSchema>) {
-  const { idNumber, ...rest } = data;
-  if (!idNumber) return rest;
-  return { ...rest, ...encryptIdNumber(idNumber) };
+/**
+ * Columns to write. A new ID number is stored with who confirmed the renter's consent and
+ * when (proof under the Personal Data Protection Law); "clear" erases the stored number.
+ */
+function renterValues(data: z.infer<typeof renterSchema>, userId: string) {
+  const { idNumber, clearIdNumber, ...withConsent } = data;
+  const { idConsent, ...rest } = withConsent;
+  void idConsent; // checked by the schema; not a column
+  if (idNumber) return { ...rest, ...encryptIdNumber(idNumber), idConsentAt: new Date(), idConsentBy: userId };
+  if (clearIdNumber === "on") return { ...rest, idNumberEncrypted: null, idNumberLast4: null, idConsentAt: null, idConsentBy: null };
+  return rest;
 }
 
 function prefixErrors(errors: Record<string, string>, prefix: string) {
@@ -210,7 +225,7 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
         } else {
           const [r] = await tx
             .insert(renters)
-            .values({ tenantId, ...renterValues(renter!.data!) })
+            .values({ tenantId, ...renterValues(renter!.data!, session.user.id) })
             .returning({ id: renters.id });
           renterId = r.id;
         }
@@ -375,7 +390,7 @@ export async function addMember(contractId: string, _prev: FormState, formData: 
 
       let renterId = existingId;
       if (renterData) {
-        const [r] = await tx.insert(renters).values({ tenantId: workspace.id, ...renterValues(renterData) }).returning({ id: renters.id });
+        const [r] = await tx.insert(renters).values({ tenantId: workspace.id, ...renterValues(renterData, session.user.id) }).returning({ id: renters.id });
         renterId = r.id;
       } else {
         const [r] = await tx.select({ id: renters.id }).from(renters).where(eq(renters.id, renterId!));
@@ -483,7 +498,7 @@ export async function updateRenter(renterId: string, _prev: FormState, formData:
 
   // A blank CCCD field means "keep the stored number": it is never sent to the browser.
   const updated = await tenantQuery(async (tx) => {
-    const rows = await tx.update(renters).set(renterValues(parsed.data)).where(eq(renters.id, id)).returning({ id: renters.id });
+    const rows = await tx.update(renters).set(renterValues(parsed.data, session.user.id)).where(eq(renters.id, id)).returning({ id: renters.id });
     if (rows.length) {
       await audit(tx, {
         tenantId: workspace.id,
@@ -491,7 +506,7 @@ export async function updateRenter(renterId: string, _prev: FormState, formData:
         action: "renter.update",
         entity: "renter",
         entityId: id,
-        data: { idNumberChanged: Boolean(parsed.data.idNumber) },
+        data: { idNumberChanged: Boolean(parsed.data.idNumber), idNumberCleared: !parsed.data.idNumber && parsed.data.clearIdNumber === "on" },
       });
     }
     return rows.length;

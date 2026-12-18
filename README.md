@@ -186,6 +186,23 @@ npm run admin -- list
 - **Hiệu lực:** workspace bị khóa hoặc hủy thì mọi thành viên bị chuyển về trang chọn nhà trọ ngay lần bấm tiếp theo; link hóa đơn đã gửi cho người thuê vẫn mở được. Gói giới hạn số phòng: vượt giới hạn thì không thêm phòng mới được, phòng cũ giữ nguyên.
 - **Nhật ký:** mọi thao tác ghi vào `platform_audit_logs` (ai, lúc nào, đổi gì), xem ở `/admin/log` và trong trang từng chủ trọ.
 
+## Theo dõi lỗi (Sentry)
+
+Lỗi ở server (trang, route handler, server action, proxy), lỗi trong trình duyệt, và các lỗi đã bắt nhưng cần biết (cron, gửi email: `reportError` / `reportProblem` trong `src/lib/observability/report.ts`) được gửi về Sentry.
+
+- Chỉ bật khi có `NEXT_PUBLIC_SENTRY_DSN`. Chỉ gửi lỗi: không đo hiệu năng, không ghi lại màn hình (session replay), không đếm phiên trình duyệt (gói này kèm IP).
+- Dữ liệu ra nước ngoài nên mọi sự kiện đi qua `scrubEvent` (`src/lib/observability/scrub.ts`, có test): bỏ cookie, header (trừ user-agent), query string, body, biến cục bộ; che mã bí mật trong `/i/`, `/r/`, `/reset-password/`, webhook; thay email và dãy số dài (CCCD, điện thoại, số tài khoản) bằng `[email]`, `[number]`. Người dùng chỉ gắn id.
+- Source map chỉ tải lên khi có `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` lúc build.
+
+## Pháp lý và dữ liệu cá nhân
+
+Theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15 và Nghị định 356/2025/NĐ-CP (thay Nghị định 13/2023 từ 01/01/2026).
+
+- `/terms` và `/privacy`: Điều khoản sử dụng (có phần Stayly xử lý dữ liệu thay chủ trọ) và Chính sách bảo mật. Tên người vận hành, email liên hệ và phiên bản nằm ở `src/lib/legal.ts`.
+- Đăng ký bắt buộc tick đồng ý (không tick sẵn); lưu `users.terms_version` và `terms_accepted_at`. Đổi `TERMS_VERSION` khi nội dung thay đổi đáng kể: mọi tài khoản bị chuyển tới `/accept-terms` ở lần mở tiếp theo.
+- Chủ trọ là bên kiểm soát dữ liệu người thuê, Stayly là bên xử lý. Nhập số CCCD phải tick "Người thuê đã đồng ý"; lưu `renters.id_consent_at` và `id_consent_by` làm bằng chứng. Sửa người thuê có ô "Xóa số CCCD đã lưu" (ghi nhật ký).
+- Trang hóa đơn `/i` và trang người thuê `/r` có link tới mục "Dành cho người thuê" của chính sách.
+
 ## Triển khai (Vercel + Neon)
 
 Bản chạy thật ở `https://stayly.kivon.tech`. App chạy trên Vercel (vùng `sin1`, đặt trong `vercel.json`), database là Neon (Postgres, vùng AWS Singapore).
@@ -209,7 +226,7 @@ npm run prod:verify-rls   # phải ra "All RLS checks passed."
 **2. Vercel**
 
 1. Import repo GitHub vào Vercel (Framework: Next.js, giữ lệnh build mặc định).
-2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job hằng ngày (hết hạn gói, tự tạo hóa đơn), các biến thu tiền gói (xem phần Thu tiền gói Stayly), và `RESEND_API_KEY` (cùng `EMAIL_FROM` nếu đổi người gửi) để gửi email quên mật khẩu.
+2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job hằng ngày (hết hạn gói, tự tạo hóa đơn), các biến thu tiền gói (xem phần Thu tiền gói Stayly), `NEXT_PUBLIC_SENTRY_DSN` (và tùy chọn `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`) cho theo dõi lỗi, và `RESEND_API_KEY` (cùng `EMAIL_FROM` nếu đổi người gửi) để gửi email quên mật khẩu.
    `DATABASE_URL` dùng host `-pooler` của Neon (role app, chịu RLS); `DATABASE_ADMIN_URL` là kết nối trực tiếp của role owner.
 3. Deploy. Mỗi lần push lên `main` Vercel tự deploy lại.
 

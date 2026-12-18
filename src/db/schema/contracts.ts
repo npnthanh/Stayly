@@ -9,12 +9,13 @@ import {
   pgTable,
   smallint,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { id, money, tenantIsolation, timestamps } from "./_shared";
-import { tenantId } from "./platform";
+import { tenantId, users } from "./platform";
 import { rooms, services } from "./property";
 
 export const contractStatus = pgEnum("contract_status", ["draft", "active", "ended", "terminated"]);
@@ -32,6 +33,9 @@ export const renters = pgTable(
     idNumberEncrypted: text(),
     /** 4 số cuối CCCD, để hiển thị và tìm kiếm mà không cần giải mã. */
     idNumberLast4: text(),
+    /** Chủ trọ xác nhận người thuê đã đồng ý cho lưu CCCD: lúc nào, tài khoản nào. */
+    idConsentAt: timestamp({ withTimezone: true }),
+    idConsentBy: uuid().references(() => users.id, { onDelete: "set null" }),
     idIssuedDate: date(),
     dateOfBirth: date(),
     permanentAddress: text(),

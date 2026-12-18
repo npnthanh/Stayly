@@ -34,6 +34,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <main className="w-full overflow-y-auto rounded-3xl border border-white/85 bg-white/90 p-5 shadow-[0_28px_70px_-16px_rgba(30,27,58,0.44)] backdrop-blur-xl sm:p-6">
           {children}
         </main>
+        <nav className="mt-3 flex shrink-0 gap-4 text-xs font-medium text-white/85">
+          <Link href="/terms" className="hover:text-white hover:underline">
+            Điều khoản sử dụng
+          </Link>
+          <Link href="/privacy" className="hover:text-white hover:underline">
+            Chính sách bảo mật
+          </Link>
+        </nav>
       </div>
     </div>
   );

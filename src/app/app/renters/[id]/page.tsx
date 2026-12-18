@@ -7,6 +7,7 @@ import { Card, CardHeader, ContractBadge, InfoList, PageHeader, PanelSkeleton } 
 import { requireWorkspace } from "@/lib/auth/dal";
 import { getRenter } from "@/lib/contracts/queries";
 import { formatDate, maskIdNumber } from "@/lib/renters/normalize";
+import { formatDateTime } from "@/lib/time";
 import { canStoreIdNumbers } from "@/lib/renters/pii";
 import { IdNumberReveal, RenterEditForm } from "./renter-forms";
 
@@ -76,6 +77,14 @@ async function RenterDetail({ params }: { params: Promise<{ id: string }> }) {
                     label: "Số CCCD",
                     value: !masked ? "—" : r.idNumberEncrypted && canEdit ? <IdNumberReveal renterId={r.id} masked={masked} /> : masked,
                   },
+                  ...(masked
+                    ? [
+                        {
+                          label: "Đồng ý lưu CCCD",
+                          value: r.idConsentAt ? `Đã xác nhận ${formatDateTime(r.idConsentAt)}` : "Chưa xác nhận (nhập trước khi có quy định này)",
+                        },
+                      ]
+                    : []),
                   { label: "Ngày cấp", value: r.idIssuedDate ? formatDate(r.idIssuedDate) : "—" },
                   { label: "Ngày sinh", value: r.dateOfBirth ? formatDate(r.dateOfBirth) : "—" },
                   { label: "Thường trú", value: r.permanentAddress ?? "—" },

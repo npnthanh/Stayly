@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { env } from "@/env";
 import { runAutoInvoicing } from "@/lib/billing/auto";
 import { runBillingJob } from "@/lib/subscription/billing";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * Daily jobs, called by Vercel Cron with `Authorization: Bearer $CRON_SECRET` (schedule in
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   }
 
   const billing = await runBillingJob().catch((err) => {
-    console.error("[billing] job failed", err);
+    reportError("billing-job", err);
     return { error: true as const };
   });
   const invoices = await runAutoInvoicing();

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Field, SelectField, TextareaField } from "@/components/form";
+import Link from "next/link";
+import { CheckboxField, Field, SelectField, TextareaField } from "@/components/form";
 
 type Values = Record<string, string> | undefined;
 
@@ -68,6 +69,38 @@ export function RenterFields({
         <Field label="Ngày cấp" name={n("idIssuedDate")} type="date" defaultValue={val("idIssuedDate")} error={errors?.[n("idIssuedDate")]} />
         <Field label="Ngày sinh" name={n("dateOfBirth")} type="date" defaultValue={val("dateOfBirth")} error={errors?.[n("dateOfBirth")]} />
       </div>
+      {canStoreIdNumber ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#EDE8F8] bg-[#FAF8FE] px-3.5 py-3">
+          <CheckboxField
+            name={n("idConsent")}
+            defaultChecked={values?.[n("idConsent")] === "on"}
+            aria-invalid={errors?.[n("idConsent")] ? true : undefined}
+            label="Người thuê đã đồng ý cho lưu số CCCD"
+            hint={
+              <>
+                Bắt buộc khi nhập số CCCD (Luật Bảo vệ dữ liệu cá nhân). Hãy cho người thuê biết số CCCD được lưu để làm hợp đồng
+                và khai báo tạm trú, và chỉ bạn cùng người trong nhà trọ xem được.{" "}
+                <Link href="/privacy#nguoi-thue" target="_blank" className="font-medium text-[#3B74E8] hover:underline">
+                  Chi tiết
+                </Link>
+              </>
+            }
+          />
+          {errors?.[n("idConsent")] ? (
+            <p role="alert" className="text-sm text-red-600">
+              {errors[n("idConsent")]}
+            </p>
+          ) : null}
+          {idNumberMasked ? (
+            <CheckboxField
+              name={n("clearIdNumber")}
+              defaultChecked={values?.[n("clearIdNumber")] === "on"}
+              label="Xóa số CCCD đã lưu"
+              hint="Dùng khi người thuê rút lại đồng ý hoặc yêu cầu xóa. Để trống ô CCCD ở trên."
+            />
+          ) : null}
+        </div>
+      ) : null}
       <Field
         label="Địa chỉ thường trú"
         name={n("permanentAddress")}

@@ -25,7 +25,12 @@ export default function RenterPortalPage({ params }: PageProps<"/r/[token]">) {
         <Suspense fallback={<div className="h-[520px] animate-pulse rounded-2xl bg-[#EDE8F8]" aria-hidden="true" />}>
           <RenterPortal params={params} />
         </Suspense>
-        <p className="mt-6 text-center text-xs text-[#6C668A]">Trang thông tin phòng gửi qua Stayly</p>
+        <p className="mt-6 text-center text-xs text-[#6C668A]">
+          Trang thông tin phòng gửi qua Stayly ·{" "}
+          <Link href="/privacy#nguoi-thue" className="underline hover:text-[#1E1B3A]">
+            Dữ liệu của bạn được bảo vệ thế nào
+          </Link>
+        </p>
       </div>
     </main>
   );

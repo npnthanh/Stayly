@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { todayInVietnam } from "@/lib/time";
 import { draftInvoices, lockInvoicing, markIssued } from "./generate";
 import { periodOf } from "./period";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * The monthly invoice job, run once a day by Vercel Cron.
@@ -53,7 +54,7 @@ export async function runAutoInvoicing(now: Date = new Date()): Promise<AutoRunS
       summary.issued += res.issued;
     } catch (err) {
       summary.failed += 1;
-      console.error(`[auto-invoice] workspace ${ws.id} failed`, err);
+      reportError("auto-invoice", err, { tenantId: ws.id });
     }
   }
   return summary;
