@@ -40,6 +40,8 @@ export const memberRole = pgEnum("member_role", ["owner", "manager", "staff"]);
 /** Which area a login session belongs to: landlords (/app) or Stayly staff (/admin). */
 export const sessionScope = pgEnum("session_scope", ["app", "admin"]);
 
+export const billingOrderStatus = pgEnum("billing_order_status", ["pending", "paid", "cancelled"]);
+
 export const subscriptionStatus = pgEnum("subscription_status", [
   "trialing",
   "active",
@@ -79,6 +81,12 @@ export const tenants = pgTable(
     planId: uuid().references(() => plans.id),
     trialEndsAt: timestamp({ withTimezone: true }),
     settings: jsonb().$type<TenantSettings>().notNull().default({}),
+    /** Hết hạn gói đã trả (null: chưa trả lần nào, hoặc gói miễn phí / do Stayly tặng). */
+    paidUntil: timestamp({ withTimezone: true }),
+    /** Vì sao bị khóa: "billing" = quá hạn thanh toán (trả tiền là tự mở), còn lại do admin. */
+    suspendReason: text(),
+    /** Email nhắc gia hạn gần nhất (vd "expiring:2026-12-20"), để không gửi trùng. */
+    lastBillingNotice: text(),
     ...timestamps,
   },
   () => [
@@ -210,6 +218,55 @@ export const passwordResets = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index().on(t.userId, t.createdAt), index().on(t.ip, t.createdAt)],
+).enableRLS();
+
+/**
+ * Đơn gia hạn gói Stayly: chủ trọ chọn gói và kỳ, chuyển khoản kèm mã `code` (STY…).
+ * Chủ trọ đọc được đơn của mình; mọi thay đổi do Stayly ghi (admin connection).
+ */
+export const billingOrders = pgTable(
+  "billing_orders",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    planId: uuid()
+      .notNull()
+      .references(() => plans.id),
+    months: integer().notNull(),
+    amount: money().notNull(),
+    code: text().notNull().unique(),
+    status: billingOrderStatus().notNull().default("pending"),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    paidAt: timestamp({ withTimezone: true }),
+    /** "sepay" hoặc "manual" (admin xác nhận tay). */
+    paidVia: text(),
+    periodStart: timestamp({ withTimezone: true }),
+    periodEnd: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.tenantId, t.createdAt),
+    pgPolicy("billing_orders_select_own", { for: "select", to: appRole, using: sql`tenant_id = ${currentTenantId}` }),
+  ],
+);
+
+/** Tiền chuyển vào tài khoản của Stayly (SePay báo về). Chỉ admin connection dùng. */
+export const staylyPayments = pgTable(
+  "stayly_payments",
+  {
+    id: id(),
+    providerTxnId: text().notNull().unique(),
+    amount: money().notNull(),
+    paidAt: timestamp({ withTimezone: true }).notNull(),
+    content: text(),
+    /** matched | underpaid | unmatched | resolved */
+    status: text().notNull(),
+    orderId: uuid().references(() => billingOrders.id, { onDelete: "set null" }),
+    note: text(),
+    raw: jsonb(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.status, t.createdAt)],
 ).enableRLS();
 
 /** Lịch sử thuê bao Stayly của mỗi workspace. Ghi bởi job billing (admin connection). */

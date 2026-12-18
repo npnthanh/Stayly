@@ -42,7 +42,7 @@ async function LogList() {
               ) : null}
             </div>
             <p className="shrink-0 text-xs text-[#6C668A]">
-              {formatDateTime(e.createdAt)} · {e.actorName ?? "Dòng lệnh"}
+              {formatDateTime(e.createdAt)} · {e.actorName ?? "Hệ thống"}
             </p>
           </li>
         ))}

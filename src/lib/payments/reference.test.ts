@@ -41,3 +41,12 @@ describe("payment references", () => {
     assert.ok(url.includes("addInfo=STL7K2M9Q"));
   });
 });
+
+describe("payment references with another prefix", () => {
+  it("finds Stayly billing codes and ignores invoice codes", () => {
+    const sty = generatePaymentRef("STY");
+    assert.match(sty, /^STY[0-9A-HJKMNP-TV-Z]{6}$/);
+    assert.deepEqual(extractPaymentRefs(`gia han stayly ${sty.toLowerCase()} STL7K2M9Q`, "STY"), [sty]);
+    assert.deepEqual(extractPaymentRefs(`STL7K2M9Q`, "STY"), []);
+  });
+});

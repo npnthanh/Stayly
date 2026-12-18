@@ -6,7 +6,7 @@ import { adminDb } from "@/db";
 import { findMembership, requireSession } from "@/lib/auth/dal";
 import { setActiveTenant } from "@/lib/auth/session";
 import { createWorkspace as insertWorkspace } from "@/lib/auth/workspaces";
-import { isLocked } from "@/lib/workspace-status";
+import { isBillingLocked, isLocked } from "@/lib/workspace-status";
 import type { FormState } from "./form-state";
 
 /** Switch the session to another workspace the user belongs to. */
@@ -17,10 +17,10 @@ export async function selectWorkspace(formData: FormData): Promise<void> {
 
   // Never trust the submitted id: it must be one of the user's own workspaces.
   const membership = await findMembership(session.user.id, tenantId.data);
-  if (!membership || isLocked(membership.status)) redirect("/workspaces");
+  if (!membership || (isLocked(membership.status) && !isBillingLocked(membership))) redirect("/workspaces");
 
   await setActiveTenant(session.sessionId, membership.id);
-  redirect("/app");
+  redirect(isBillingLocked(membership) ? "/app/billing" : "/app");
 }
 
 const createSchema = z.object({

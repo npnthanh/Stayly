@@ -115,6 +115,24 @@ async function main() {
       return rows.length === 0;
     });
 
+    await check("app role cannot change its own plan, status or paid-until", async () =>
+      rejects(() =>
+        withTenant(app.db, { tenantId: a.id }, (tx) =>
+          tx.update(s.tenants).set({ status: "active", paidUntil: new Date("2099-01-01") }).where(eq(s.tenants.id, a.id)),
+        ),
+      ),
+    );
+
+    await check("app role can still save its own settings", async () => {
+      await withTenant(app.db, { tenantId: a.id }, (tx) => tx.update(s.tenants).set({ settings: { invoiceRoundingStep: 1000 } }).where(eq(s.tenants.id, a.id)));
+      return true;
+    });
+
+    await check("app role cannot read Stayly's own payments", async () => {
+      const rows = await withTenant(app.db, { tenantId: a.id }, (tx) => tx.select().from(s.staylyPayments).limit(1));
+      return rows.length === 0;
+    });
+
     await check("app role cannot modify plans", async () =>
       rejects(() =>
         withTenant(app.db, { tenantId: a.id }, async (tx) => {

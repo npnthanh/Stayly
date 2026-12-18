@@ -2,6 +2,7 @@
 
 import {
   Building2,
+  CreditCard,
   FileText,
   Gauge,
   LayoutDashboard,
@@ -50,7 +51,10 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: "Hệ thống",
-    items: [{ href: "/app/settings", label: "Cài đặt", match: ["/app/settings"], icon: Settings }],
+    items: [
+      { href: "/app/billing", label: "Gói dịch vụ", match: ["/app/billing"], icon: CreditCard },
+      { href: "/app/settings", label: "Cài đặt", match: ["/app/settings"], icon: Settings },
+    ],
   },
 ];
 
@@ -61,7 +65,7 @@ const BOTTOM_ITEMS: NavItem[] = [
   NAV_GROUPS[0].items[3],
 ];
 
-const MORE_MATCHES = ["/app/payments", "/app/contracts", "/app/renters", "/app/settings"];
+const MORE_MATCHES = ["/app/payments", "/app/contracts", "/app/renters", "/app/billing", "/app/settings"];
 
 function isItemActive(pathname: string | null, item: NavItem) {
   if (!pathname) return false;

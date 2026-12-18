@@ -14,6 +14,12 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   /** Sender, on a domain verified in Resend. */
   EMAIL_FROM: z.string().default("Stayly <no-reply@stayly.kivon.tech>"),
+  /** Stayly's own bank account, where landlords pay for their plan (VietQR). */
+  STAYLY_BANK_BIN: z.string().regex(/^\d{6}$/).optional(),
+  STAYLY_BANK_ACCOUNT_NUMBER: z.string().regex(/^\d{6,19}$/).optional(),
+  STAYLY_BANK_ACCOUNT_NAME: z.string().min(3).optional(),
+  /** Key of the SePay webhook watching Stayly's own account (/api/webhooks/sepay-stayly). */
+  SEPAY_STAYLY_KEY: z.string().min(8).optional(),
 });
 
 export const env = schema.parse(process.env);

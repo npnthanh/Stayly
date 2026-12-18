@@ -1,5 +1,6 @@
 import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { createSepayUrl, disconnectSepay } from "@/app/actions/settings";
 import { CopyButton } from "@/components/copy-button";
@@ -64,7 +65,14 @@ async function Settings() {
   return (
     <div className="flex flex-col gap-6">
       <Card>
-        <CardHeader title="Gói dịch vụ" description="Liên hệ Stayly để đổi gói." />
+        <CardHeader
+          title="Gói dịch vụ"
+          actions={
+            <Link href="/app/billing" className="text-sm font-semibold text-[#1D4FA8] hover:underline">
+              Gia hạn, đổi gói →
+            </Link>
+          }
+        />
         <div className="p-5">
           <InfoList
             items={[

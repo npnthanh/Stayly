@@ -128,6 +128,8 @@ export async function getTenant(id: string) {
       planName: plans.name,
       maxRooms: plans.maxRooms,
       trialEndsAt: tenants.trialEndsAt,
+      paidUntil: tenants.paidUntil,
+      suspendReason: tenants.suspendReason,
       createdAt: tenants.createdAt,
       properties: propertyCount,
       rooms: roomCount,

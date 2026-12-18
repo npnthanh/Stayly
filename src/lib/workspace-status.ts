@@ -16,3 +16,8 @@ export const TENANT_STATUSES = ["trialing", "active", "past_due", "suspended", "
 export function isLocked(status: TenantStatus): boolean {
   return status === "suspended" || status === "cancelled";
 }
+
+/** Locked by the billing job for non-payment: paying unlocks it, and its owner can still reach /app/billing. */
+export function isBillingLocked(w: { status: TenantStatus; suspendReason: string | null }): boolean {
+  return w.status === "suspended" && w.suspendReason === "billing";
+}

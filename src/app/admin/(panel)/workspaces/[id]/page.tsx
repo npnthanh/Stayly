@@ -74,6 +74,10 @@ async function WorkspaceDetail({ params }: { params: Promise<{ id: string }> }) 
                       </span>
                     ),
                   },
+                  { label: "Đã trả tới", value: t.paidUntil ? formatDay(t.paidUntil) : "Chưa trả" },
+                  ...(t.status === "suspended"
+                    ? [{ label: "Lý do khóa", value: t.suspendReason === "billing" ? "Quá hạn thanh toán (trả tiền là tự mở)" : "Do quản trị viên" }]
+                    : []),
                   { label: "Ngày tạo", value: formatDay(t.createdAt) },
                 ]}
               />
@@ -133,9 +137,10 @@ async function WorkspaceDetail({ params }: { params: Promise<{ id: string }> }) 
               <StatusForm tenantId={t.id} current={t.status} />
             </div>
           </Card>
-          {t.status === "trialing" ? (
+          {!t.paidUntil &&
+          (t.status === "trialing" || t.status === "past_due" || (t.status === "suspended" && t.suspendReason === "billing")) ? (
             <Card>
-              <CardHeader title="Dùng thử" />
+              <CardHeader title="Dùng thử" description={t.status === "trialing" ? undefined : "Mở lại dùng thử cho workspace chưa trả tiền lần nào."} />
               <div className="p-5">
                 <TrialForm tenantId={t.id} />
               </div>

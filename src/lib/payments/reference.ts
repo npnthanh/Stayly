@@ -10,11 +10,11 @@ const PREFIX = "STL";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_LENGTH = 6; // 32^6 ≈ 1.07 billion codes
 
-export function generatePaymentRef(): string {
+export function generatePaymentRef(prefix: string = PREFIX): string {
   const bytes = randomBytes(CODE_LENGTH);
   let code = "";
   for (const b of bytes) code += ALPHABET[b & 31];
-  return PREFIX + code;
+  return prefix + code;
 }
 
 /** Unguessable token for the public invoice page (pay.stayly.vn/i/<token>). */
@@ -26,15 +26,15 @@ export function generatePublicToken(): string {
  * Finds every Stayly reference in a bank transaction description.
  * Returns normalized refs ("STL" + 6 chars) in order, without duplicates.
  */
-export function extractPaymentRefs(content: string | null | undefined): string[] {
-  if (!content) return [];
+export function extractPaymentRefs(content: string | null | undefined, prefix: string = PREFIX): string[] {
+  if (!content || !/^[A-Z]{2,5}$/.test(prefix)) return [];
   const normalized = content.toUpperCase();
-  const re = /STL[\s\-_.]?([0-9A-Z]{6})(?![0-9A-Z])/g;
+  const re = new RegExp(`${prefix}[\\s\\-_.]?([0-9A-Z]{6})(?![0-9A-Z])`, "g");
   const found = new Set<string>();
   for (const m of normalized.matchAll(re)) {
     // Undo the usual retyping mistakes: O→0, I/L→1.
     const code = m[1].replace(/O/g, "0").replace(/[IL]/g, "1");
-    if ([...code].every((c) => ALPHABET.includes(c))) found.add(PREFIX + code);
+    if ([...code].every((c) => ALPHABET.includes(c))) found.add(prefix + code);
   }
   return [...found];
 }

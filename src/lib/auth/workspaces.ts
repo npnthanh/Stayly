@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Tx } from "@/db";
 import { memberships, plans, tenants } from "@/db/schema";
 import { RESERVED_SLUGS, slugify } from "./slug";
@@ -13,16 +13,27 @@ const TRIAL_DAYS = 14;
  */
 export async function createWorkspace(tx: Tx, input: { name: string; ownerUserId: string }) {
   const slug = await availableSlug(tx, slugify(input.name));
-  const [starter] = await tx.select({ id: plans.id }).from(plans).where(eq(plans.code, "starter")).limit(1);
+  // One free trial per person: further workspaces of an owner start on the free plan.
+  const [owned] = await tx
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(and(eq(memberships.userId, input.ownerUserId), eq(memberships.role, "owner")))
+    .limit(1);
+  const trial = !owned;
+  const [plan] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(eq(plans.code, trial ? "starter" : "free"))
+    .limit(1);
 
   const [tenant] = await tx
     .insert(tenants)
     .values({
       name: input.name,
       slug,
-      status: "trialing",
-      planId: starter?.id ?? null,
-      trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000),
+      status: trial ? "trialing" : "active",
+      planId: plan?.id ?? null,
+      trialEndsAt: trial ? new Date(Date.now() + TRIAL_DAYS * 86_400_000) : null,
       settings: { invoiceRoundingStep: 1000, defaultPaymentDueDays: 5 },
     })
     .returning({ id: tenants.id, name: tenants.name, slug: tenants.slug });

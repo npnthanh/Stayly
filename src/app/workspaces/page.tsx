@@ -7,7 +7,7 @@ import { selectWorkspace } from "@/app/actions/workspace";
 import { BrandLogo } from "@/components/brand";
 import { TenantBadge } from "@/components/ui";
 import { listWorkspaces, requireSession } from "@/lib/auth/dal";
-import { isLocked } from "@/lib/workspace-status";
+import { isBillingLocked, isLocked } from "@/lib/workspace-status";
 import { CreateWorkspaceForm } from "./create-workspace-form";
 
 export const metadata: Metadata = { title: "Chọn nhà trọ · Stayly" };
@@ -44,7 +44,7 @@ async function WorkspaceList() {
         <ul className="mt-6 flex flex-col gap-2.5">
           {workspaces.map((w) => (
             <li key={w.id}>
-              {isLocked(w.status) ? (
+              {isLocked(w.status) && !isBillingLocked(w) ? (
                 <div className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#E4DDF5] bg-[#FAF8FE] px-4 py-3.5">
                   <div className="min-w-0">
                     <span className="block truncate font-medium text-[#6C668A]">{w.name}</span>
@@ -67,6 +67,9 @@ async function WorkspaceList() {
                         <span className="block truncate text-sm font-semibold text-[#1E1B3A]">{w.name}</span>
                         <span className="block text-xs text-[#6C668A]">
                           {ROLE_LABEL[w.role]}
+                          {isBillingLocked(w) ? (
+                            <span className="ml-2 font-medium text-[#B4472A]">· Tạm khóa vì chưa gia hạn</span>
+                          ) : null}
                           {w.id === session.activeTenantId ? (
                             <span className="ml-2 font-medium text-[#3B74E8]">· Đang mở</span>
                           ) : null}

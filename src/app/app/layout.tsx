@@ -2,7 +2,8 @@ import { ChevronsUpDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
-import { requireWorkspace } from "@/lib/auth/dal";
+import { requireWorkspaceForBilling as requireWorkspace } from "@/lib/auth/dal";
+import { billingReminder } from "@/lib/subscription/queries";
 import { AppShell } from "./app-shell";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -30,6 +31,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Suspense>
       }
     >
+      <Suspense fallback={null}>
+        <BillingBanner />
+      </Suspense>
       {children}
     </AppShell>
   );
@@ -99,6 +103,25 @@ async function AccountFooter() {
           <LogOut className="size-4" strokeWidth={1.75} />
         </button>
       </form>
+    </div>
+  );
+}
+
+/** Reminds about an ending trial or plan, on every page, until it is renewed. */
+async function BillingBanner() {
+  const { workspace } = await requireWorkspace();
+  const text = await billingReminder(workspace.id);
+  if (!text) return null;
+
+  const owner = workspace.role === "owner";
+  return (
+    <div role="status" className="mb-4 flex flex-col gap-2 rounded-2xl border border-[#F5B69E] bg-[#FDE6DC] px-4 py-3 text-sm text-[#8A3617] sm:flex-row sm:items-center sm:justify-between">
+      <span>{text}{owner ? "" : " Báo chủ trọ gia hạn."}</span>
+      {owner ? (
+        <Link href="/app/billing" className="shrink-0 font-semibold text-[#8A3617] underline underline-offset-2 hover:text-[#1E1B3A]">
+          Gia hạn ngay
+        </Link>
+      ) : null}
     </div>
   );
 }

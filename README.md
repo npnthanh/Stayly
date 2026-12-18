@@ -66,7 +66,9 @@ const rooms = await withTenant({ tenantId, userId }, (tx) =>
 );
 ```
 
-`adminDb` bỏ qua RLS. Chỉ dùng nó cho việc vốn dĩ liên quan nhiều tenant: đăng ký, đăng nhập, định tuyến webhook ngân hàng, trang hóa đơn công khai tra theo token, cron chạy cho mọi tenant.
+`adminDb` bỏ qua RLS. Chỉ dùng nó cho việc vốn dĩ liên quan nhiều tenant: đăng ký, đăng nhập, định tuyến webhook ngân hàng, trang hóa đơn công khai tra theo token, cron chạy cho mọi tenant, thu tiền gói Stayly.
+
+Role app chỉ được `UPDATE` cột `name`, `settings`, `updated_at` của `tenants` (migration 0008): workspace không tự đổi được gói, trạng thái hay hạn dùng của mình.
 
 ## Đăng nhập và workspace
 
@@ -118,7 +120,7 @@ Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tr
 
 Chủ trọ bật trong Cài đặt → Hóa đơn (`tenants.settings.autoInvoice`): **tắt** (mặc định), **tạo nháp**, hoặc **tạo và phát hành luôn**.
 
-- Vercel Cron gọi `/api/cron/invoices` mỗi ngày lúc 01:00 UTC (8–9 giờ sáng giờ Việt Nam; gói Hobby có thể lệch trong vòng một giờ). Route chỉ chạy khi có header `Authorization: Bearer $CRON_SECRET`.
+- Vercel Cron gọi `/api/cron/daily` mỗi ngày lúc 01:00 UTC (8–9 giờ sáng giờ Việt Nam; gói Hobby có thể lệch trong vòng một giờ). Route chỉ chạy khi có header `Authorization: Bearer $CRON_SECRET`.
 - Từ ngày chốt số của từng nhà đến hết tháng, job tạo hóa đơn tháng hiện tại cho hợp đồng chưa có hóa đơn. Phòng chưa chốt số điện nước được thử lại sáng hôm sau.
 - Mỗi hợp đồng chỉ được tạo tự động một lần mỗi tháng (bảng `invoice_auto_runs`), nên nháp chủ trọ đã xóa hay hóa đơn đã hủy không bị tạo lại. Nút "Tạo hóa đơn" bấm tay vẫn tạo được.
 - Bỏ qua workspace bị khóa. Mỗi workspace chạy trong transaction RLS riêng; lỗi ở một workspace không chặn các workspace khác. Mỗi lần tạo được ghi `audit_logs` (`invoices.auto_generate`, người thực hiện trống = hệ thống); trang Hóa đơn hiện lần chạy gần nhất.
@@ -150,6 +152,21 @@ Mỗi hợp đồng có thể có một link cố định để người thuê t
 - **Đổi link:** link cũ hết hiệu lực ngay (ví dụ người thuê đổi điện thoại). **Tắt link:** trang không mở được nữa cho tới khi tạo link mới. Mọi thao tác ghi vào nhật ký.
 - Bảo mật như trang hóa đơn: mã 24 ký tự ngẫu nhiên, không cho công cụ tìm kiếm lập chỉ mục, không gửi Referer, không cache.
 
+## Thu tiền gói Stayly (`/app/billing`)
+
+Chủ trọ trả tiền gói bằng chuyển khoản vào tài khoản của Stayly; SePay báo về và workspace được gia hạn ngay.
+
+- **Kỳ hạn:** 1, 6 (giảm 10%) hoặc 12 tháng (giảm 20%), giá làm tròn xuống nghìn đồng. Chủ workspace chọn gói ở `/app/billing`, nhận mã QR với nội dung `STYxxxxxx`. Mỗi workspace chỉ có một đơn chờ; tạo đơn mới thì đơn cũ bị hủy (nhưng nếu khách vẫn chuyển theo QR cũ, tiền vẫn được ghi nhận).
+- **Gia hạn:** cùng gói thì cộng nối từ hạn cũ; đang dùng thử thì tính từ ngày hết dùng thử; đổi gói thì số ngày còn lại được quy đổi theo tỉ lệ giá.
+- **Hết hạn:** job hằng ngày nhắc qua email 3 ngày trước khi hết hạn; hết hạn (dùng thử hoặc gói trả phí) thì chuyển sang **Quá hạn** và có 7 ngày để gia hạn (vẫn dùng bình thường, có banner nhắc); quá 7 ngày thì **tự khóa**. Workspace bị khóa vì chưa trả chỉ mở được trang Gói dịch vụ; trả tiền xong mở lại ngay. Khóa do quản trị viên thì trả tiền không tự mở. Chủ trọ cũng có thể chuyển về gói miễn phí nếu số phòng nằm trong giới hạn.
+- **Workspace thứ hai** của cùng một chủ bắt đầu ở gói miễn phí, không có dùng thử.
+- **Khoản không khớp** (không ghi mã, sai mã, chuyển thiếu) chờ ở `/admin/billing`: gán vào đơn theo mã, bỏ qua có ghi lý do, hoặc xác nhận tay đơn trả tiền mặt.
+
+Cài đặt (một lần):
+
+1. Vercel → Environment Variables: `STAYLY_BANK_BIN` (mã BIN ngân hàng, ví dụ `970422` MB), `STAYLY_BANK_ACCOUNT_NUMBER`, `STAYLY_BANK_ACCOUNT_NAME` (in hoa không dấu, đúng tên chủ tài khoản), `SEPAY_STAYLY_KEY` (chuỗi ngẫu nhiên, `npm run gen:key`). Thiếu biến ngân hàng thì trang Gói dịch vụ báo chưa nhận thanh toán online.
+2. SePay của tài khoản Stayly → Webhooks → thêm: URL `https://stayly.kivon.tech/api/webhooks/sepay-stayly`, sự kiện "Có tiền vào", kiểu xác thực **API Key** với giá trị `SEPAY_STAYLY_KEY`, content-type JSON.
+
 ## Quản trị Stayly (`/admin`)
 
 Khu vực cho nhân viên Stayly, tách hẳn khỏi vai trò trong workspace (chủ, quản lý, nhân viên là quyền bên trong một nhà trọ).
@@ -164,7 +181,7 @@ npm run admin -- list
 # Production: npm run prod:admin -- grant ban@example.com
 ```
 
-- **Làm được gì:** xem số liệu tổng, danh sách chủ trọ (tìm theo tên, email; lọc theo trạng thái), đổi gói, tạm khóa / mở lại / hủy workspace (bắt buộc ghi lý do khi khóa), gia hạn dùng thử.
+- **Làm được gì:** xem số liệu tổng, danh sách chủ trọ (tìm theo tên, email; lọc theo trạng thái), đổi gói, tạm khóa / mở lại / hủy workspace (bắt buộc ghi lý do khi khóa), gia hạn dùng thử (cả khi dùng thử đã hết mà chưa trả tiền lần nào), xử lý thanh toán gói ở `/admin/billing`.
 - **Không xem được:** người thuê, CCCD, hợp đồng, tiền nợ bên trong nhà trọ. Trang admin chỉ đếm số lượng.
 - **Hiệu lực:** workspace bị khóa hoặc hủy thì mọi thành viên bị chuyển về trang chọn nhà trọ ngay lần bấm tiếp theo; link hóa đơn đã gửi cho người thuê vẫn mở được. Gói giới hạn số phòng: vượt giới hạn thì không thêm phòng mới được, phòng cũ giữ nguyên.
 - **Nhật ký:** mọi thao tác ghi vào `platform_audit_logs` (ai, lúc nào, đổi gì), xem ở `/admin/log` và trong trang từng chủ trọ.
@@ -192,7 +209,7 @@ npm run prod:verify-rls   # phải ra "All RLS checks passed."
 **2. Vercel**
 
 1. Import repo GitHub vào Vercel (Framework: Next.js, giữ lệnh build mặc định).
-2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job tự tạo hóa đơn, và `RESEND_API_KEY` (cùng `EMAIL_FROM` nếu đổi người gửi) để gửi email quên mật khẩu.
+2. Settings → Environment Variables, môi trường Production: chép 4 biến `DATABASE_URL`, `DATABASE_ADMIN_URL`, `DATA_ENCRYPTION_KEY`, `APP_URL` từ `.env.production.local`, thêm `CRON_SECRET` (chuỗi ngẫu nhiên, ví dụ từ `npm run gen:key`) cho job hằng ngày (hết hạn gói, tự tạo hóa đơn), các biến thu tiền gói (xem phần Thu tiền gói Stayly), và `RESEND_API_KEY` (cùng `EMAIL_FROM` nếu đổi người gửi) để gửi email quên mật khẩu.
    `DATABASE_URL` dùng host `-pooler` của Neon (role app, chịu RLS); `DATABASE_ADMIN_URL` là kết nối trực tiếp của role owner.
 3. Deploy. Mỗi lần push lên `main` Vercel tự deploy lại.
 
@@ -222,6 +239,7 @@ src/db/index.ts             Pool dùng chung cho app (server-only)
 src/lib/billing/calc.ts     Tính hóa đơn: bậc thang, tính theo ngày, nợ cũ, làm tròn
 src/lib/billing/generate.ts Tạo và tính lại hóa đơn cho một hợp đồng trong transaction
 src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung CK, link VietQR
+src/lib/subscription/       Kỳ hạn, giá, hết hạn (rules.ts) và thu tiền gói Stayly (billing.ts)
 ```
 
 ## Quy ước dữ liệu

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
+import { Building2, CreditCard, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
@@ -8,6 +8,7 @@ import { useEffect } from "react";
 const LINKS: { href: string; label: string; prefix: string | null; icon: LucideIcon }[] = [
   { href: "/admin", label: "Tổng quan", prefix: null, icon: ShieldCheck },
   { href: "/admin/workspaces", label: "Chủ trọ", prefix: "/admin/workspaces", icon: Building2 },
+  { href: "/admin/billing", label: "Thanh toán gói", prefix: "/admin/billing", icon: CreditCard },
   { href: "/admin/log", label: "Nhật ký", prefix: "/admin/log", icon: ScrollText },
 ];
 

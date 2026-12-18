@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { adminDb, withTenant, type Tx } from "@/db";
 import { memberships, tenants } from "@/db/schema";
-import { isLocked } from "@/lib/workspace-status";
+import { isBillingLocked, isLocked } from "@/lib/workspace-status";
 import { getSession, type Session } from "./session";
 
 /**
@@ -17,6 +17,8 @@ export type Workspace = {
   name: string;
   slug: string;
   status: (typeof tenants.$inferSelect)["status"];
+  /** "billing" when locked for non-payment (paying unlocks it). */
+  suspendReason: string | null;
   role: (typeof memberships.$inferSelect)["role"];
 };
 
@@ -30,7 +32,7 @@ export async function requireSession(): Promise<Session> {
 /** Workspaces the user belongs to. Cross-tenant by nature, so it uses the admin connection. */
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return adminDb
-    .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, status: tenants.status, role: memberships.role })
+    .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, status: tenants.status, suspendReason: tenants.suspendReason, role: memberships.role })
     .from(memberships)
     .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
     .where(eq(memberships.userId, userId))
@@ -40,7 +42,7 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
 /** The user's membership in one workspace, or null if they are not a member. */
 export async function findMembership(userId: string, tenantId: string): Promise<Workspace | null> {
   const [row] = await adminDb
-    .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, status: tenants.status, role: memberships.role })
+    .select({ id: tenants.id, name: tenants.name, slug: tenants.slug, status: tenants.status, suspendReason: tenants.suspendReason, role: memberships.role })
     .from(memberships)
     .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
     .where(and(eq(memberships.userId, userId), eq(memberships.tenantId, tenantId)))
@@ -59,8 +61,23 @@ export const requireWorkspace = cache(async (): Promise<{ session: Session; work
   if (!session.activeTenantId) redirect("/workspaces");
 
   const workspace = await findMembership(session.user.id, session.activeTenantId);
-  if (!workspace || isLocked(workspace.status)) redirect("/workspaces");
+  if (!workspace) redirect("/workspaces");
+  if (isLocked(workspace.status)) redirect(isBillingLocked(workspace) ? "/app/billing" : "/workspaces");
 
+  return { session, workspace };
+});
+
+/**
+ * Like requireWorkspace, but also lets a workspace locked for non-payment through, so
+ * its members can see why and its owner can pay. Only the billing page and the app
+ * shell use it; everything else stays closed until the plan is renewed.
+ */
+export const requireWorkspaceForBilling = cache(async (): Promise<{ session: Session; workspace: Workspace }> => {
+  const session = await requireSession();
+  if (!session.activeTenantId) redirect("/workspaces");
+  const workspace = await findMembership(session.user.id, session.activeTenantId);
+  if (!workspace) redirect("/workspaces");
+  if (isLocked(workspace.status) && !isBillingLocked(workspace)) redirect("/workspaces");
   return { session, workspace };
 });
 

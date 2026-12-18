@@ -21,7 +21,7 @@ const DAY = 86_400_000;
 
 async function lockTenant(tx: Tx, id: string) {
   const [t] = await tx
-    .select({ id: tenants.id, status: tenants.status, planId: tenants.planId, trialEndsAt: tenants.trialEndsAt })
+    .select({ id: tenants.id, status: tenants.status, planId: tenants.planId, trialEndsAt: tenants.trialEndsAt, paidUntil: tenants.paidUntil, suspendReason: tenants.suspendReason })
     .from(tenants)
     .where(eq(tenants.id, id))
     .for("update");
@@ -88,7 +88,11 @@ export async function changeStatus(tenantId: string, _prev: FormState, formData:
     if (!t) return NOT_FOUND;
     if (t.status === status) return { message: `Workspace đang ở trạng thái ${TENANT_STATUS[status].label}.` };
 
-    await tx.update(tenants).set({ status }).where(eq(tenants.id, id));
+    // A lock set here is staff's: a later payment does not lift it (see subscription/billing.ts).
+    await tx
+      .update(tenants)
+      .set({ status, suspendReason: isLocked(status) ? "admin" : null, lastBillingNotice: null })
+      .where(eq(tenants.id, id));
     await log(tx, session.user.id, id, "tenant.change_status", {
       from: t.status,
       to: status,
@@ -116,12 +120,20 @@ export async function extendTrial(tenantId: string, _prev: FormState, formData: 
   return adminDb.transaction(async (tx) => {
     const t = await lockTenant(tx, id);
     if (!t) return NOT_FOUND;
-    if (t.status !== "trialing") return { error: "Chỉ gia hạn được khi workspace đang dùng thử." };
+    // A trial that ran out (past due, or locked for non-payment) can be reopened too,
+    // as long as the workspace never paid.
+    const reopenable = t.status === "past_due" || (t.status === "suspended" && t.suspendReason === "billing");
+    if (t.paidUntil || !(t.status === "trialing" || reopenable)) {
+      return { error: "Chỉ gia hạn dùng thử cho workspace chưa trả tiền lần nào và không bị khóa bởi quản trị viên." };
+    }
 
     // Extend from today if the trial has already ended, so the days are not lost.
     const from = Math.max(Date.now(), t.trialEndsAt?.getTime() ?? 0);
     const trialEndsAt = new Date(from + parsed.data.days * DAY);
-    await tx.update(tenants).set({ trialEndsAt }).where(eq(tenants.id, id));
+    await tx
+      .update(tenants)
+      .set({ trialEndsAt, status: "trialing", suspendReason: null, lastBillingNotice: null })
+      .where(eq(tenants.id, id));
     await log(tx, session.user.id, id, "tenant.extend_trial", {
       days: parsed.data.days,
       from: t.trialEndsAt?.toISOString() ?? null,
