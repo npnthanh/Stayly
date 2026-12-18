@@ -3,10 +3,14 @@
 import { useActionState } from "react";
 import { addInvoiceLine, recordPayment, voidInvoice } from "@/app/actions/billing";
 import { Field, FormError, FormSuccess, SelectField, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 import { formatNumber } from "@/lib/money";
 
 export function AddLineForm({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(addInvoiceLine.bind(null, invoiceId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   return (
@@ -39,6 +43,8 @@ export function AddLineForm({ invoiceId }: { invoiceId: string }) {
 
 export function PaymentForm({ invoiceId, owed, today }: { invoiceId: string; owed: number; today: string }) {
   const [state, action, pending] = useActionState(recordPayment.bind(null, invoiceId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   return (
@@ -75,6 +81,8 @@ export function PaymentForm({ invoiceId, owed, today }: { invoiceId: string; owe
 
 export function VoidForm({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(voidInvoice.bind(null, invoiceId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   if (state?.message) return <FormSuccess message={state.message} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
@@ -101,7 +109,7 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="inline-flex h-10 items-center rounded-lg border border-zinc-300 bg-white px-4 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+      className="inline-flex h-10 items-center justify-center rounded-xl border border-[#D8CEF2] bg-white px-4 text-sm font-medium text-[#2B244D] transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-[#EEF5FF] hover:shadow-[0_4px_12px_-6px_rgba(59,116,232,0.35)] active:translate-y-0 active:scale-[0.98]"
     >
       In hóa đơn
     </button>

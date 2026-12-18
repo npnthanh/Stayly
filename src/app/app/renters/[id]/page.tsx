@@ -1,6 +1,8 @@
+import { Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FormModalButton } from "@/components/modal";
 import { Card, CardHeader, ContractBadge, InfoList, PageHeader, PanelSkeleton } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { getRenter } from "@/lib/contracts/queries";
@@ -26,7 +28,41 @@ async function RenterDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <PageHeader title={r.fullName} back={{ href: "/app/renters", label: "Người thuê" }} />
+      <PageHeader
+        title={r.fullName}
+        back={{ href: "/app/renters", label: "Người thuê" }}
+        actions={
+          canEdit ? (
+            <FormModalButton
+              variant="secondary"
+              title={`Sửa thông tin · ${r.fullName}`}
+              description="Cập nhật số điện thoại, CCCD, địa chỉ thường trú và ghi chú."
+              trigger={
+                <>
+                  <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Sửa thông tin</span>
+                </>
+              }
+            >
+              <RenterEditForm
+                renterId={r.id}
+                defaults={{
+                  // Pick fields explicitly: the encrypted CCCD must not reach the client.
+                  fullName: r.fullName,
+                  phone: r.phone,
+                  dateOfBirth: r.dateOfBirth,
+                  idIssuedDate: r.idIssuedDate,
+                  permanentAddress: r.permanentAddress,
+                  email: r.email,
+                  notes: r.notes,
+                }}
+                idNumberMasked={masked}
+                canStoreIdNumber={canStoreIdNumbers()}
+              />
+            </FormModalButton>
+          ) : null
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
@@ -49,33 +85,6 @@ async function RenterDetail({ params }: { params: Promise<{ id: string }> }) {
               {r.notes ? <p className="mt-4 whitespace-pre-line rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">{r.notes}</p> : null}
             </div>
           </Card>
-
-          {canEdit ? (
-            <Card>
-              <details>
-                <summary className="cursor-pointer list-none px-5 py-4 font-medium text-emerald-700 hover:underline">
-                  Sửa thông tin
-                </summary>
-                <div className="px-5 pb-5">
-                  <RenterEditForm
-                    renterId={r.id}
-                    defaults={{
-                      // Pick fields explicitly: the encrypted CCCD must not reach the client.
-                      fullName: r.fullName,
-                      phone: r.phone,
-                      dateOfBirth: r.dateOfBirth,
-                      idIssuedDate: r.idIssuedDate,
-                      permanentAddress: r.permanentAddress,
-                      email: r.email,
-                      notes: r.notes,
-                    }}
-                    idNumberMasked={masked}
-                    canStoreIdNumber={canStoreIdNumbers()}
-                  />
-                </div>
-              </details>
-            </Card>
-          ) : null}
         </div>
 
         <Card className="self-start">
@@ -87,7 +96,7 @@ async function RenterDetail({ params }: { params: Promise<{ id: string }> }) {
               {history.map((h) => (
                 <li key={h.contractId} className="px-5 py-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <Link href={`/app/contracts/${h.contractId}`} className="font-medium text-emerald-700 hover:underline">
+                    <Link href={`/app/contracts/${h.contractId}`} className="font-mono text-xs font-semibold text-[#3B74E8] hover:text-[#2B244D] hover:underline">
                       {h.code}
                     </Link>
                     <ContractBadge status={h.status} />

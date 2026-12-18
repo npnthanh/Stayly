@@ -1,50 +1,102 @@
+import { ChevronsUpDown, LogOut } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
 import { requireWorkspace } from "@/lib/auth/dal";
-import { NavLinks, NavLinksFallback } from "./nav-links";
+import { AppShell } from "./app-shell";
+
+const ROLE_LABEL: Record<string, string> = {
+  owner: "Chủ trọ",
+  manager: "Quản lý",
+  staff: "Nhân viên",
+};
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-zinc-50">
-      <header className="border-b border-zinc-200 bg-white print:hidden">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link href="/app" className="font-semibold tracking-tight text-emerald-800">
-              Stayly
-            </Link>
-            <Suspense fallback={<NavLinksFallback />}>
-              <NavLinks />
-            </Suspense>
-          </div>
-          <Suspense fallback={<div className="h-5 w-40 animate-pulse rounded bg-zinc-100" />}>
-            <AccountBar />
-          </Suspense>
-        </div>
-      </header>
-      <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</div>
-    </div>
+    <AppShell
+      workspaceSlot={
+        <Suspense fallback={<div className="h-12 animate-pulse rounded-xl bg-[#EDE8F8]" />}>
+          <WorkspaceSwitcher />
+        </Suspense>
+      }
+      mobileWorkspaceSlot={
+        <Suspense fallback={<div className="h-8 w-28 animate-pulse rounded-lg bg-[#EDE8F8]" />}>
+          <MobileWorkspacePill />
+        </Suspense>
+      }
+      accountSlot={
+        <Suspense fallback={<div className="h-10 animate-pulse rounded-xl bg-[#EDE8F8]" />}>
+          <AccountFooter />
+        </Suspense>
+      }
+    >
+      {children}
+    </AppShell>
   );
 }
 
-async function AccountBar() {
-  const { session, workspace } = await requireWorkspace();
+async function WorkspaceSwitcher() {
+  const { workspace } = await requireWorkspace();
   return (
-    <div className="flex min-w-0 items-center gap-4 text-sm">
-      <Link
-        href="/workspaces"
-        className="truncate rounded-md px-2 py-1 font-medium text-zinc-800 hover:bg-zinc-100"
-        title="Đổi nhà trọ"
-      >
-        {workspace.name} <span aria-hidden="true" className="text-zinc-400">▾</span>
-      </Link>
-      <span className="hidden text-zinc-500 sm:inline">{session.user.fullName}</span>
-      <Link href="/app/settings" className="text-zinc-500 hover:text-zinc-900 hover:underline">
-        Cài đặt
-      </Link>
+    <Link
+      href="/workspaces"
+      title="Đổi hoặc tạo khu trọ khác"
+      className="flex items-center justify-between gap-2 rounded-xl border border-[#DDD6F3] bg-white px-3 py-2 text-left transition-colors hover:border-[#8DB9FD] hover:bg-[#F5F9FF]"
+    >
+      <div className="min-w-0">
+        <p className="truncate text-sm font-semibold text-[#1E1B3A]">{workspace.name}</p>
+        <p className="truncate text-[11px] text-[#5E587A]">{ROLE_LABEL[workspace.role] ?? workspace.role}</p>
+      </div>
+      <ChevronsUpDown className="size-4 shrink-0 text-[#6C668A]" strokeWidth={1.75} aria-hidden="true" />
+    </Link>
+  );
+}
+
+async function MobileWorkspacePill() {
+  const { workspace } = await requireWorkspace();
+  return (
+    <Link
+      href="/workspaces"
+      title="Đổi nhà trọ"
+      className="inline-flex max-w-[165px] items-center gap-1 rounded-xl border border-[#DDD6F3] bg-[#EDE8F8]/70 px-2.5 py-1.5 text-xs font-medium text-[#2B244D] hover:bg-[#EDE8F8]"
+    >
+      <span className="truncate">{workspace.name}</span>
+      <ChevronsUpDown className="size-3.5 shrink-0 text-[#6C668A]" aria-hidden="true" />
+    </Link>
+  );
+}
+
+async function AccountFooter() {
+  const { session } = await requireWorkspace();
+  const initials = session.user.fullName
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((s) => s[0]?.toUpperCase() ?? "")
+    .join("");
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#F5B69E]/55 text-xs font-semibold text-[#2B244D]"
+        >
+          {initials || "ST"}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-[#1E1B3A]">{session.user.fullName}</p>
+          <p className="truncate text-[11px] text-[#6C668A]">{session.user.email}</p>
+        </div>
+      </div>
       <form action={logout}>
-        <button type="submit" className="text-zinc-500 hover:text-zinc-900 hover:underline">
-          Đăng xuất
+        <button
+          type="submit"
+          title="Đăng xuất"
+          aria-label="Đăng xuất"
+          className="flex size-8 items-center justify-center rounded-lg text-[#6C668A] transition-colors hover:bg-[#EDE8F8] hover:text-[#2B244D]"
+        >
+          <LogOut className="size-4" strokeWidth={1.75} />
         </button>
       </form>
     </div>

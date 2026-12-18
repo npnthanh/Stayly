@@ -4,6 +4,8 @@ export type FormState = {
   error?: string;
   /** Success message (the form resets itself after a successful action). */
   message?: string;
+  /** Optional client-side navigation target after showing the toast. */
+  redirectTo?: string;
   /** Message per field name. */
   fieldErrors?: Record<string, string>;
   /** Submitted values to refill the form (never passwords). */

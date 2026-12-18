@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { deleteRoom, updateRoom } from "@/app/actions/properties";
 import { CheckboxField, Field, FormError, SelectField, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 import { formatNumber } from "@/lib/money";
 import { ROOM_STATUS, type RoomStatus } from "@/lib/properties/labels";
 
@@ -19,6 +21,8 @@ type Room = {
 
 export function EditRoomForm({ room }: { room: Room }) {
   const [state, action, pending] = useActionState(updateRoom.bind(null, room.id), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   const str = (n: number | null) => (n == null ? "" : String(n));
@@ -26,6 +30,7 @@ export function EditRoomForm({ room }: { room: Room }) {
 
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      {closeModal ? <input type="hidden" name="_modal" value="1" /> : null}
       <FormError message={state?.error} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Mã phòng" name="code" required defaultValue={v?.code ?? room.code} error={e?.code} />
@@ -87,8 +92,11 @@ export function EditRoomForm({ room }: { room: Room }) {
 
 export function DeleteRoomForm({ roomId, code }: { roomId: string; code: string }) {
   const [state, action, pending] = useActionState(deleteRoom.bind(null, roomId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   return (
     <form action={action} className="mt-3 flex flex-col gap-4">
+      {closeModal ? <input type="hidden" name="_modal" value="1" /> : null}
       <FormError message={state?.error} />
       <CheckboxField label={`Tôi muốn xóa phòng ${code}`} name="confirm" hint="Không hoàn tác được." required />
       <div>

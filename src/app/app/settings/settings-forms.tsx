@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { saveBankAccount, saveInvoiceSettings, saveSepaySecret } from "@/app/actions/settings";
 import { Field, FormError, FormSuccess, SelectField, SubmitButton } from "@/components/form";
+import { useActionToast } from "@/components/toast";
 import { BANKS } from "@/lib/payments/banks";
 
 export function BankAccountForm({
@@ -11,6 +12,7 @@ export function BankAccountForm({
   current: { bankBin: string; accountNumber: string; accountName: string } | null;
 }) {
   const [state, action, pending] = useActionState(saveBankAccount, null);
+  useActionToast(state);
   const v = state?.values;
   const e = state?.fieldErrors;
   return (
@@ -55,6 +57,7 @@ export function BankAccountForm({
 
 export function InvoiceSettingsForm({ roundingStep, autoInvoice }: { roundingStep: number; autoInvoice: string }) {
   const [state, action, pending] = useActionState(saveInvoiceSettings, null);
+  useActionToast(state);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <FormError message={state?.error} />
@@ -93,6 +96,7 @@ export function InvoiceSettingsForm({ roundingStep, autoInvoice }: { roundingSte
 
 export function SepaySecretForm({ hasSecret }: { hasSecret: boolean }) {
   const [state, action, pending] = useActionState(saveSepaySecret, null);
+  useActionToast(state);
   return (
     <form action={action} className="flex flex-col gap-3" noValidate>
       <FormError message={state?.error} />

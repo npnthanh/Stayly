@@ -1,4 +1,13 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import {
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import { CustomDatePicker } from "./custom-date-picker";
+import { CustomSelect } from "./custom-select";
 
 /*
  * Ids come from useId(), not the field name: Next keeps recently visited pages in the
@@ -6,24 +15,31 @@ import { useId, type InputHTMLAttributes, type ReactNode, type Ref, type SelectH
  */
 
 const control =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-invalid:border-red-500 disabled:bg-zinc-50 disabled:text-zinc-500";
+  "w-full rounded-xl border border-[#DDD6F3] bg-white px-3.5 text-base text-[#1E1B3A] placeholder:text-[#8E87AA] outline-none transition-colors hover:border-[#8DB9FD] focus:border-[#3B74E8] focus:ring-3 focus:ring-[#8DB9FD]/30 aria-invalid:border-red-500 aria-invalid:focus:ring-red-500/15 disabled:bg-[#F5F2FC] disabled:text-[#6C668A] sm:text-sm";
 
 type Common = { label: string; name: string; error?: string; hint?: ReactNode; className?: string };
 
-function Wrapper({ label, id, error, hint, className, children }: Omit<Common, "name"> & { id: string; children: ReactNode }) {
+function Wrapper({
+  label,
+  id,
+  error,
+  hint,
+  className,
+  children,
+}: Omit<Common, "name"> & { id: string; children: ReactNode }) {
   return (
     <div className={`flex flex-col gap-1.5 ${className ?? ""}`}>
-      <label htmlFor={id} className="text-sm font-medium text-zinc-800">
+      <label htmlFor={id} className="text-sm font-medium text-[#2B244D]">
         {label}
       </label>
       {children}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-sm text-zinc-500">
+        <p id={`${id}-hint`} className="text-xs leading-relaxed text-[#6C668A]">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-red-600">
+        <p id={`${id}-error`} className="text-xs font-medium text-red-600">
           {error}
         </p>
       ) : null}
@@ -42,17 +58,41 @@ export function Field({
   error,
   hint,
   className,
+  ref,
   ...input
 }: Common & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const id = useId();
+  if (input.type === "date") {
+    const controlled = input.value !== undefined;
+    return (
+      <Wrapper label={label} id={id} error={error} hint={hint} className={className}>
+        <CustomDatePicker
+          key={controlled ? undefined : String(input.defaultValue ?? "")}
+          id={id}
+          name={name}
+          value={controlled ? String(input.value ?? "") : undefined}
+          defaultValue={input.defaultValue != null ? String(input.defaultValue) : ""}
+          min={input.min != null ? String(input.min) : undefined}
+          max={input.max != null ? String(input.max) : undefined}
+          disabled={input.disabled}
+          required={input.required}
+          placeholder={input.placeholder}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, error, hint)}
+          onChange={input.onChange}
+        />
+      </Wrapper>
+    );
+  }
   return (
     <Wrapper label={label} id={id} error={error} hint={hint} className={className}>
       <input
+        ref={ref}
         id={id}
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
-        className={`${control} h-11`}
+        className={`${control} h-11 sm:h-10`}
         {...input}
       />
     </Wrapper>
@@ -69,22 +109,23 @@ export function SelectField({
   ...select
 }: Common & SelectHTMLAttributes<HTMLSelectElement>) {
   const id = useId();
+  const controlled = select.value !== undefined;
   return (
     <Wrapper label={label} id={id} error={error} hint={hint} className={className}>
-      <select
-        // React applies a select's defaultValue only when it mounts, but forms reset to
-        // the default after every action. Remount when the default changes (e.g. to the
-        // value just submitted) so a reset never jumps back to a stale option.
-        key={String(select.defaultValue ?? "")}
+      <CustomSelect
+        key={controlled ? undefined : String(select.defaultValue ?? "")}
         id={id}
         name={name}
+        value={controlled ? String(select.value ?? "") : undefined}
+        defaultValue={select.defaultValue != null ? String(select.defaultValue) : undefined}
+        disabled={select.disabled}
+        required={select.required}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
-        className={`${control} h-11`}
-        {...select}
+        onChange={select.onChange}
       >
         {children}
-      </select>
+      </CustomSelect>
     </Wrapper>
   );
 }
@@ -105,7 +146,7 @@ export function TextareaField({
         name={name}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
-        className={`${control} py-2`}
+        className={`${control} py-2.5`}
         {...textarea}
       />
     </Wrapper>
@@ -120,17 +161,17 @@ export function CheckboxField({
 }: { label: string; name: string; hint?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex items-start gap-3 text-sm">
+    <label htmlFor={id} className="flex cursor-pointer items-start gap-3 text-sm">
       <input
         id={id}
         name={name}
         type="checkbox"
-        className="mt-0.5 size-4 rounded border-zinc-300 accent-emerald-700"
+        className="mt-0.5 size-4 rounded border-[#CFC5EA] accent-[#2B244D]"
         {...input}
       />
       <span>
-        <span className="font-medium text-zinc-800">{label}</span>
-        {hint ? <span className="block text-zinc-500">{hint}</span> : null}
+        <span className="font-medium text-[#1E1B3A]">{label}</span>
+        {hint ? <span className="mt-0.5 block text-xs text-[#6C668A]">{hint}</span> : null}
       </span>
     </label>
   );
@@ -141,19 +182,27 @@ export function SubmitButton({
   children,
   pendingText,
   variant = "primary",
+  className,
 }: {
   pending: boolean;
   children: ReactNode;
   pendingText: string;
-  variant?: "primary" | "danger";
+  variant?: "primary" | "danger" | "secondary" | "peach";
+  className?: string;
 }) {
   const colors =
-    variant === "danger" ? "bg-red-600 hover:bg-red-700 text-white" : "bg-emerald-700 hover:bg-emerald-800 text-white";
+    variant === "danger"
+      ? "bg-red-600 text-white shadow-[0_1px_2px_rgba(220,38,38,0.18)] hover:bg-red-700 hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(220,38,38,0.5)] active:translate-y-0 active:scale-[0.98]"
+      : variant === "peach"
+        ? "border border-[#F5B69E] bg-[#FDE6DC] text-[#8A3617] hover:bg-[#F5B69E] hover:text-[#1E1B3A] hover:-translate-y-px hover:shadow-[0_5px_14px_-6px_rgba(232,155,126,0.65)] active:translate-y-0 active:scale-[0.98]"
+        : variant === "secondary"
+          ? "border border-[#D8CEF2] bg-white text-[#2B244D] hover:border-[#8DB9FD] hover:bg-[#EEF5FF] hover:-translate-y-px hover:shadow-[0_4px_12px_-6px_rgba(59,116,232,0.35)] active:translate-y-0 active:scale-[0.98]"
+          : "bg-[#2B244D] text-white shadow-[0_1px_2px_rgba(30,27,58,0.14)] hover:bg-[#1E173B] hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(43,36,77,0.5)] active:translate-y-0 active:scale-[0.98]";
   return (
     <button
       type="submit"
       disabled={pending}
-      className={`h-11 rounded-lg px-4 font-medium transition disabled:cursor-wait disabled:opacity-70 ${colors}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium transition-all duration-150 disabled:cursor-wait disabled:opacity-60 sm:h-10 ${colors} ${className ?? ""}`}
     >
       {pending ? pendingText : children}
     </button>
@@ -163,7 +212,7 @@ export function SubmitButton({
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+    <p role="alert" className="rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-sm text-red-800">
       {message}
     </p>
   );
@@ -172,7 +221,7 @@ export function FormError({ message }: { message?: string }) {
 export function FormSuccess({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+    <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-sm text-emerald-900">
       {message}
     </p>
   );

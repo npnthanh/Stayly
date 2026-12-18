@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 import { assignPayment } from "@/app/actions/payments";
+import { CustomSelect } from "@/components/custom-select";
 import { FormError, FormSuccess, SubmitButton } from "@/components/form";
+import { useActionToast } from "@/components/toast";
 import { formatVnd } from "@/lib/money";
 import { periodLabel } from "@/lib/billing/period";
 
@@ -18,28 +20,31 @@ export type InvoiceOption = {
 
 export function AssignForm({ paymentId, options, suggested }: { paymentId: string; options: InvoiceOption[]; suggested?: string }) {
   const [state, action, pending] = useActionState(assignPayment.bind(null, paymentId), null);
-  if (!options.length) return <p className="text-sm text-zinc-500">Không còn hóa đơn nào chưa thu để gán.</p>;
+  useActionToast(state);
+  if (!options.length) return <p className="text-sm text-[#6C668A]">Không còn hóa đơn nào chưa thu để gán.</p>;
   return (
     <form action={action} className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <label className="sr-only" htmlFor={`inv-${paymentId}`}>
           Gán vào hóa đơn
         </label>
-        <select
-          id={`inv-${paymentId}`}
-          name="invoiceId"
-          defaultValue={suggested ?? ""}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900"
-          aria-invalid={state?.fieldErrors?.invoiceId ? true : undefined}
-        >
-          <option value="">— Chọn hóa đơn —</option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.propertyName} · {o.roomCode} · {periodLabel(o.period)}
-              {o.renterName ? ` · ${o.renterName}` : ""} · còn {formatVnd(o.owed)}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-0 flex-1">
+          <CustomSelect
+            id={`inv-${paymentId}`}
+            name="invoiceId"
+            defaultValue={suggested ?? ""}
+            aria-label="Gán vào hóa đơn"
+            aria-invalid={state?.fieldErrors?.invoiceId ? true : undefined}
+            className="!h-10"
+            options={[
+              { value: "", label: "— Chọn hóa đơn —" },
+              ...options.map((o) => ({
+                value: o.id,
+                label: `${o.propertyName} · ${o.roomCode} · ${periodLabel(o.period)}${o.renterName ? ` · ${o.renterName}` : ""} · còn ${formatVnd(o.owed)}`,
+              })),
+            ]}
+          />
+        </div>
         <SubmitButton pending={pending} pendingText="Đang gạch…">
           Gạch nợ
         </SubmitButton>

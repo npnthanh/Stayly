@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import type { FormState } from "@/app/actions/form-state";
 import { CheckboxField, Field, FormError, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 
 type Defaults = {
   name?: string;
@@ -22,12 +24,15 @@ export function PropertyForm({
   isNew?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   const value = (k: keyof Defaults) => v?.[k] ?? (defaults?.[k] == null ? "" : String(defaults[k]));
 
   return (
     <form action={formAction} className="flex max-w-xl flex-col gap-4" noValidate>
+      {closeModal ? <input type="hidden" name="_modal" value="1" /> : null}
       <FormError message={state?.error} />
       <Field label="Tên nhà" name="name" required placeholder="Dãy trọ Hoa Sứ" defaultValue={value("name")} error={e?.name} />
       <Field

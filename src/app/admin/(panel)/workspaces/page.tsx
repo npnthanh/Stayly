@@ -1,6 +1,8 @@
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CustomSelect } from "@/components/custom-select";
 import { Card, PageHeader, PanelSkeleton, TenantBadge } from "@/components/ui";
 import { PAGE_SIZE, listTenants } from "@/lib/admin/queries";
 import { formatDay } from "@/lib/time";
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "Chủ trọ · Quản trị Stayly" 
 export default function AdminWorkspacesPage({ searchParams }: PageProps<"/admin/workspaces">) {
   return (
     <>
-      <PageHeader title="Chủ trọ" description="Mỗi workspace là một chủ trọ hoặc công ty quản lý." />
+      <PageHeader title="Chủ trọ" description="Mỗi workspace là một chủ trọ hoặc đơn vị quản lý." />
       <Suspense fallback={<PanelSkeleton rows={6} />}>
         <WorkspaceTable searchParams={searchParams} />
       </Suspense>
@@ -49,50 +51,89 @@ async function WorkspaceTable({ searchParams }: { searchParams: Promise<Record<s
         <label className="sr-only" htmlFor="admin-q">
           Tìm
         </label>
-        <input
-          id="admin-q"
-          name="q"
-          defaultValue={q}
-          placeholder="Tên nhà trọ, email hoặc tên chủ trọ"
-          className="h-10 flex-1 rounded-lg border border-zinc-300 bg-white px-3 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
-        />
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8A83A8]" aria-hidden="true" />
+          <input
+            id="admin-q"
+            name="q"
+            defaultValue={q}
+            placeholder="Tên nhà trọ, email hoặc tên chủ trọ"
+            className="h-10 w-full rounded-xl border border-[#DDD6F3] bg-white pr-3 pl-9 text-base text-[#1E1B3A] outline-none transition-colors hover:border-[#8DB9FD] focus:border-[#3B74E8] focus:ring-3 focus:ring-[#8DB9FD]/30 sm:text-sm"
+          />
+        </div>
         <label className="sr-only" htmlFor="admin-status">
           Trạng thái
         </label>
-        <select
-          key={status ?? ""}
-          id="admin-status"
-          name="status"
-          defaultValue={status ?? ""}
-          className="h-10 rounded-lg border border-zinc-300 bg-white px-3 outline-none focus:border-emerald-600"
+        <div className="sm:w-48">
+          <CustomSelect
+            key={status ?? ""}
+            id="admin-status"
+            name="status"
+            defaultValue={status ?? ""}
+            aria-label="Lọc theo trạng thái"
+            className="!h-10"
+            options={[
+              { value: "", label: "Mọi trạng thái" },
+              ...TENANT_STATUSES.map((s) => ({ value: s, label: TENANT_STATUS[s].label })),
+            ]}
+          />
+        </div>
+        <button
+          type="submit"
+          className="h-10 rounded-xl bg-[#2B244D] px-4 text-sm font-medium text-white shadow-[0_1px_2px_rgba(30,27,58,0.14)] transition-all duration-150 hover:-translate-y-px hover:bg-[#1E173B] hover:shadow-[0_6px_16px_-6px_rgba(43,36,77,0.5)] active:translate-y-0 active:scale-[0.98]"
         >
-          <option value="">Mọi trạng thái</option>
-          {TENANT_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {TENANT_STATUS[s].label}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="h-10 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white hover:bg-zinc-700">
           Lọc
         </button>
       </form>
 
-      <p className="text-sm text-zinc-500">
+      <p className="text-xs text-[#6C668A]">
         {total} workspace{q || status ? " khớp bộ lọc" : ""}
         {q || status ? (
           <>
             {" · "}
-            <Link href="/admin/workspaces" className="text-emerald-700 hover:underline">
+            <Link href="/admin/workspaces" className="font-medium text-[#3B74E8] hover:underline">
               Bỏ lọc
             </Link>
           </>
         ) : null}
       </p>
 
-      <Card className="overflow-x-auto">
+      {/* Mobile Cards */}
+      <ul className="flex flex-col gap-2.5 md:hidden">
+        {rows.map((t) => (
+          <li key={t.id}>
+            <Link
+              href={`/admin/workspaces/${t.id}`}
+              className="block rounded-2xl border border-[#E4DDF5] bg-white p-4 active:bg-[#FAF8FE]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#1E1B3A]">{t.name}</p>
+                  <p className="truncate text-xs text-[#6C668A]">{t.ownerEmail ?? t.slug}</p>
+                </div>
+                <TenantBadge status={t.status} />
+              </div>
+              <div className="mt-3 flex items-center justify-between border-t border-[#F0ECFA] pt-2.5 text-xs text-[#5E587A]">
+                <span>Gói {t.planName ?? "—"}</span>
+                <span className="font-semibold tabular-nums text-[#1E1B3A]">
+                  {t.rooms}
+                  {t.maxRooms !== null ? `/${t.maxRooms}` : ""} phòng
+                </span>
+              </div>
+            </Link>
+          </li>
+        ))}
+        {rows.length === 0 ? (
+          <li className="rounded-2xl border border-[#E4DDF5] bg-white p-6 text-center text-sm text-[#6C668A]">
+            Không có workspace nào.
+          </li>
+        ) : null}
+      </ul>
+
+      {/* Desktop Table */}
+      <Card className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[760px] text-sm">
-          <thead className="border-b border-zinc-200 text-left text-zinc-500">
+          <thead className="border-b border-[#EDE8F8] bg-[#FAF8FE] text-left text-xs text-[#6C668A]">
             <tr>
               <th className="px-4 py-3 font-medium">Workspace</th>
               <th className="px-4 py-3 font-medium">Chủ trọ</th>
@@ -103,37 +144,37 @@ async function WorkspaceTable({ searchParams }: { searchParams: Promise<Record<s
               <th className="px-4 py-3 font-medium">Ngày tạo</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-[#F0ECFA]">
             {rows.map((t) => (
-              <tr key={t.id} className="hover:bg-zinc-50">
-                <td className="px-4 py-3">
-                  <Link href={`/admin/workspaces/${t.id}`} className="font-medium text-zinc-900 hover:underline">
+              <tr key={t.id} className="transition-colors hover:bg-[#FAF8FE]">
+                <td className="px-4 py-3.5">
+                  <Link href={`/admin/workspaces/${t.id}`} className="font-medium text-[#3B74E8] hover:text-[#2B244D] hover:underline">
                     {t.name}
                   </Link>
-                  <div className="text-zinc-500">{t.slug}</div>
+                  <div className="font-mono text-xs text-[#6C668A]">{t.slug}</div>
                 </td>
-                <td className="px-4 py-3">
-                  <div className="text-zinc-900">{t.ownerName ?? "—"}</div>
-                  <div className="text-zinc-500">{t.ownerEmail ?? ""}</div>
+                <td className="px-4 py-3.5">
+                  <div className="text-[#1E1B3A]">{t.ownerName ?? "—"}</div>
+                  <div className="text-xs text-[#6C668A]">{t.ownerEmail ?? ""}</div>
                 </td>
-                <td className="px-4 py-3 text-zinc-700">{t.planName ?? "—"}</td>
+                <td className="px-4 py-3.5 text-[#4C466B]">{t.planName ?? "—"}</td>
                 <td
-                  className={`px-4 py-3 text-right tabular-nums ${t.maxRooms !== null && t.rooms > t.maxRooms ? "font-medium text-red-700" : "text-zinc-700"}`}
+                  className={`px-4 py-3.5 text-right tabular-nums ${t.maxRooms !== null && t.rooms > t.maxRooms ? "font-semibold text-red-700" : "text-[#1E1B3A]"}`}
                 >
                   {t.rooms}
-                  {t.maxRooms !== null ? <span className="text-zinc-400">/{t.maxRooms}</span> : null}
+                  {t.maxRooms !== null ? <span className="text-[#8A83A8]">/{t.maxRooms}</span> : null}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3.5">
                   <TenantBadge status={t.status} />
-                  {t.status === "trialing" ? <div className="mt-1 text-xs text-zinc-500">tới {formatDay(t.trialEndsAt)}</div> : null}
+                  {t.status === "trialing" ? <div className="mt-1 text-xs text-[#6C668A]">tới {formatDay(t.trialEndsAt)}</div> : null}
                 </td>
-                <td className="px-4 py-3 text-zinc-700">{formatDay(t.lastLogin)}</td>
-                <td className="px-4 py-3 text-zinc-700">{formatDay(t.createdAt)}</td>
+                <td className="px-4 py-3.5 text-[#5E587A]">{formatDay(t.lastLogin)}</td>
+                <td className="px-4 py-3.5 text-[#5E587A]">{formatDay(t.createdAt)}</td>
               </tr>
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-[#6C668A]">
                   Không có workspace nào.
                 </td>
               </tr>
@@ -145,17 +186,23 @@ async function WorkspaceTable({ searchParams }: { searchParams: Promise<Record<s
       {pages > 1 ? (
         <nav aria-label="Trang" className="flex items-center justify-between text-sm">
           {page > 1 ? (
-            <Link href={pageHref(page - 1)} className="text-emerald-700 hover:underline">
+            <Link
+              href={pageHref(page - 1)}
+              className="inline-flex h-9 items-center rounded-xl border border-[#D8CEF2] bg-white px-3.5 text-xs font-medium text-[#2B244D] transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-[#EEF5FF] active:scale-[0.98]"
+            >
               ← Trang trước
             </Link>
           ) : (
             <span />
           )}
-          <span className="text-zinc-500">
+          <span className="text-xs text-[#6C668A]">
             Trang {page}/{pages}
           </span>
           {page < pages ? (
-            <Link href={pageHref(page + 1)} className="text-emerald-700 hover:underline">
+            <Link
+              href={pageHref(page + 1)}
+              className="inline-flex h-9 items-center rounded-xl border border-[#D8CEF2] bg-white px-3.5 text-xs font-medium text-[#2B244D] transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-[#EEF5FF] active:scale-[0.98]"
+            >
               Trang sau →
             </Link>
           ) : (

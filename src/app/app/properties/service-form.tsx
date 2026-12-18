@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/actions/form-state";
 import { CheckboxField, Field, FormError, FormSuccess, SelectField, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 import { formatNumber, formatTiers, type PriceTier } from "@/lib/money";
 import { CALC_METHOD, SERVICE_KIND, type CalcMethod } from "@/lib/properties/labels";
 
@@ -30,6 +32,8 @@ export function ServiceForm({
   isNew?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   // The select is uncontrolled: React resets the form after every action, which puts it
@@ -41,6 +45,7 @@ export function ServiceForm({
 
   return (
     <form action={formAction} onReset={() => setMethod(initialMethod)} className="flex flex-col gap-4" noValidate>
+      {closeModal ? <input type="hidden" name="_modal" value="1" /> : null}
       <FormError message={state?.error} />
       <FormSuccess message={state?.message} />
       <div className="grid gap-4 sm:grid-cols-2">

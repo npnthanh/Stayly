@@ -2,7 +2,6 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Tx } from "@/db";
 import {
@@ -261,19 +260,20 @@ export async function addInvoiceLine(invoiceId: string, _prev: FormState, formDa
   );
 }
 
-export async function removeInvoiceLine(invoiceId: string, formData: FormData): Promise<void> {
+export async function removeInvoiceLine(invoiceId: string, lineId: string): Promise<FormState> {
   const { session, workspace } = await requireRole(...EDITORS);
-  const lineId = uuid(formData.get("lineId"));
-  await run(() =>
+  const lid = uuid(lineId);
+  return run(() =>
     onInvoice(invoiceId, ["draft"], async (tx, inv) => {
       const removed = await tx
         .delete(invoiceLines)
-        .where(and(eq(invoiceLines.id, lineId), eq(invoiceLines.invoiceId, inv.id), sql`${invoiceLines.meta} ->> 'manual' = 'true'`))
+        .where(and(eq(invoiceLines.id, lid), eq(invoiceLines.invoiceId, inv.id), sql`${invoiceLines.meta} ->> 'manual' = 'true'`))
         .returning({ id: invoiceLines.id });
-      if (!removed.length) return;
+      if (!removed.length) return { error: "Không tìm thấy khoản cần xóa." };
       const total = await refreshTotals(tx, inv.id);
       if (total < 0) throw new UserError("Tổng hóa đơn bị âm.");
       await audit(tx, { tenantId: workspace.id, actorUserId: session.user.id, action: "invoice.remove_line", entity: "invoice", entityId: inv.id });
+      return { message: "Đã bỏ khoản này khỏi hóa đơn." };
     }),
   );
 }
@@ -296,7 +296,7 @@ export async function deleteDraft(invoiceId: string): Promise<FormState> {
     }),
   );
   if (res?.error) return res;
-  redirect(`/app/invoices?period=${period.slice(0, 7)}`);
+  return { message: "Đã xóa hóa đơn nháp.", redirectTo: `/app/invoices?period=${period.slice(0, 7)}` };
 }
 
 /* -------------------------------- issuing ------------------------------- */
@@ -421,25 +421,25 @@ export async function recordPayment(invoiceId: string, _prev: FormState, formDat
 }
 
 /** Undo a payment recorded by mistake. */
-export async function deletePayment(invoiceId: string, formData: FormData): Promise<void> {
+export async function deletePayment(invoiceId: string, paymentId: string): Promise<FormState> {
   const { session, workspace } = await requireRole(...EDITORS);
-  const paymentId = uuid(formData.get("paymentId"));
-  await run(() =>
+  const pid = uuid(paymentId);
+  return run(() =>
     onInvoice(invoiceId, ["issued", "partially_paid", "paid"], async (tx, inv) => {
       const [alloc] = await tx
         .select({ amount: paymentAllocations.amount })
         .from(paymentAllocations)
-        .where(and(eq(paymentAllocations.paymentId, paymentId), eq(paymentAllocations.invoiceId, inv.id)));
-      if (!alloc) return;
+        .where(and(eq(paymentAllocations.paymentId, pid), eq(paymentAllocations.invoiceId, inv.id)));
+      if (!alloc) return { error: "Không tìm thấy khoản thu này." };
       // A manual payment is recorded for one invoice, so it is deleted with its allocation.
       // A bank transfer really happened: it is only taken off this invoice and goes back
       // to "Tiền vào" to be matched again.
-      const [p] = await tx.select({ bank: sql<boolean>`${payments.providerTxnId} is not null` }).from(payments).where(eq(payments.id, paymentId));
+      const [p] = await tx.select({ bank: sql<boolean>`${payments.providerTxnId} is not null` }).from(payments).where(eq(payments.id, pid));
       if (p?.bank) {
-        await tx.delete(paymentAllocations).where(and(eq(paymentAllocations.paymentId, paymentId), eq(paymentAllocations.invoiceId, inv.id)));
-        await syncPaymentStatus(tx, paymentId);
+        await tx.delete(paymentAllocations).where(and(eq(paymentAllocations.paymentId, pid), eq(paymentAllocations.invoiceId, inv.id)));
+        await syncPaymentStatus(tx, pid);
       } else {
-        await tx.delete(payments).where(eq(payments.id, paymentId));
+        await tx.delete(payments).where(eq(payments.id, pid));
       }
       await syncPaid(tx, inv.id);
       await audit(tx, {
@@ -448,8 +448,13 @@ export async function deletePayment(invoiceId: string, formData: FormData): Prom
         action: p?.bank ? "payment.unallocate" : "payment.delete",
         entity: "invoice",
         entityId: inv.id,
-        data: { paymentId, amount: alloc.amount },
+        data: { paymentId: pid, amount: alloc.amount },
       });
+      return {
+        message: p?.bank
+          ? "Đã gỡ khoản chuyển khoản khỏi hóa đơn và đưa về mục Tiền vào."
+          : "Đã xóa khoản thu.",
+      };
     }),
   );
 }

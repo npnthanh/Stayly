@@ -1,7 +1,9 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { deleteDraft, deletePayment, issueInvoice, recalculateInvoice, removeInvoiceLine } from "@/app/actions/billing";
+import { FormModalButton, InlineActionButton } from "@/components/modal";
 import { Card, CardHeader, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { PAYMENT_METHOD } from "@/lib/billing/labels";
@@ -37,6 +39,10 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
   const owed = inv.status === "void" || inv.status === "draft" ? 0 : inv.total - inv.paidAmount;
   const overdue = owed > 0 && inv.dueDate !== null && inv.dueDate < today;
   const isDraft = inv.status === "draft";
+  const canVoid =
+    canEdit &&
+    (inv.status === "issued" || inv.status === "partially_paid" || inv.status === "paid") &&
+    inv.paidAmount === 0;
 
   return (
     <>
@@ -49,7 +55,31 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
           }
           description={`Kỳ ${periodLabel(inv.period)} · phòng ${data.roomCode}, ${data.propertyName}`}
           back={{ href: `/app/invoices?period=${inv.period.slice(0, 7)}`, label: "Hóa đơn" }}
-          actions={<PrintButton />}
+          actions={
+            <>
+              {canEdit && owed > 0 ? (
+                <FormModalButton
+                  variant="primary"
+                  title={`Ghi nhận thu tiền · ${inv.code}`}
+                  description={`Phòng ${data.roomCode} · còn nợ ${formatVnd(owed)}`}
+                  trigger="Ghi nhận thu tiền"
+                >
+                  <PaymentForm invoiceId={inv.id} owed={owed} today={today} />
+                </FormModalButton>
+              ) : null}
+              <PrintButton />
+              {canVoid ? (
+                <FormModalButton
+                  variant="danger"
+                  title={`Hủy hóa đơn ${inv.code}`}
+                  description="Sau khi hủy, bạn có thể tạo lại hóa đơn khác cho kỳ này."
+                  trigger="Hủy hóa đơn"
+                >
+                  <VoidForm invoiceId={inv.id} />
+                </FormModalButton>
+              ) : null}
+            </>
+          }
         />
       </div>
 
@@ -58,13 +88,26 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm text-zinc-700">
             Hóa đơn nháp: người thuê chưa thấy. Kiểm tra các khoản rồi phát hành. Sửa giá, hợp đồng hoặc chỉ số thì bấm “Tính lại”.
           </p>
-          <div className="flex flex-wrap items-start gap-3">
+          <div className="flex flex-wrap items-start gap-2.5">
             <ActionButton action={issueInvoice.bind(null, inv.id)} pendingText="Đang phát hành…" variant="primary">
               Phát hành
             </ActionButton>
             <ActionButton action={recalculateInvoice.bind(null, inv.id)} pendingText="Đang tính…">
               Tính lại
             </ActionButton>
+            <FormModalButton
+              variant="secondary"
+              title="Giảm trừ hoặc thu thêm"
+              description="Khoản thêm tay được giữ lại khi bấm “Tính lại”."
+              trigger={
+                <>
+                  <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+                  <span>Giảm trừ / thu thêm</span>
+                </>
+              }
+            >
+              <AddLineForm invoiceId={inv.id} />
+            </FormModalButton>
             <ActionButton
               action={deleteDraft.bind(null, inv.id)}
               pendingText="Đang xóa…"
@@ -140,12 +183,15 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
                           </ul>
                         ) : null}
                         {manual && isDraft && canEdit ? (
-                          <form action={removeInvoiceLine.bind(null, inv.id)} className="mt-1 print:hidden">
-                            <input type="hidden" name="lineId" value={l.id} />
-                            <button type="submit" className="text-xs text-zinc-500 hover:text-red-700 hover:underline">
+                          <div className="mt-1.5 print:hidden">
+                            <InlineActionButton
+                              action={removeInvoiceLine.bind(null, inv.id, l.id)}
+                              pendingText="Đang bỏ…"
+                              confirm="Bỏ khoản này khỏi hóa đơn?"
+                            >
                               Bỏ khoản này
-                            </button>
-                          </form>
+                            </InlineActionButton>
+                          </div>
                         ) : null}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums text-zinc-600">{formatNumber(l.quantity)}</td>
@@ -214,7 +260,7 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
               <ul className="divide-y divide-zinc-100 text-sm">
                 {data.otherUnpaid.map((o) => (
                   <li key={o.id} className="flex justify-between px-5 py-2.5">
-                    <Link href={`/app/invoices/${o.id}`} className="text-emerald-700 hover:underline">
+                    <Link href={`/app/invoices/${o.id}`} className="font-medium text-[#3B74E8] hover:text-[#2B244D] hover:underline">
                       Kỳ {periodLabel(o.period)}
                     </Link>
                     <span className="tabular-nums text-zinc-900">{formatVnd(o.owed)}</span>
@@ -225,7 +271,27 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
           ) : null}
 
           <Card>
-            <CardHeader title="Thanh toán" />
+            <CardHeader
+              title="Thanh toán"
+              actions={
+                canEdit && owed > 0 ? (
+                  <FormModalButton
+                    variant="sky"
+                    size="xs"
+                    title={`Ghi nhận thu tiền · ${inv.code}`}
+                    description={`Phòng ${data.roomCode} · còn nợ ${formatVnd(owed)}`}
+                    trigger={
+                      <>
+                        <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                        <span>Thu tiền</span>
+                      </>
+                    }
+                  >
+                    <PaymentForm invoiceId={inv.id} owed={owed} today={today} />
+                  </FormModalButton>
+                ) : null
+              }
+            />
             {data.payments.length === 0 ? (
               <p className="px-5 py-4 text-sm text-zinc-500">Chưa có khoản thu nào.</p>
             ) : (
@@ -240,65 +306,41 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
                       {p.note ? <p className="text-zinc-500">{p.note}</p> : null}
                     </div>
                     {canEdit ? (
-                      <form action={deletePayment.bind(null, inv.id)}>
-                        <input type="hidden" name="paymentId" value={p.id} />
-                        <button type="submit" className="text-xs text-zinc-500 hover:text-red-700 hover:underline">
-                          {p.bank ? "Gỡ khỏi hóa đơn" : "Xóa"}
-                          <span className="sr-only"> khoản thu {formatVnd(p.amount)}</span>
-                        </button>
-                      </form>
+                      <InlineActionButton
+                        action={deletePayment.bind(null, inv.id, p.id)}
+                        pendingText="Đang xử lý…"
+                        confirm={
+                          p.bank
+                            ? "Gỡ khoản chuyển khoản này khỏi hóa đơn và đưa về mục Tiền vào?"
+                            : `Xóa khoản thu ${formatVnd(p.amount)}?`
+                        }
+                      >
+                        {p.bank ? "Gỡ khỏi hóa đơn" : "Xóa"}
+                        <span className="sr-only"> khoản thu {formatVnd(p.amount)}</span>
+                      </InlineActionButton>
                     ) : null}
                   </li>
                 ))}
               </ul>
             )}
             <p className="border-t border-zinc-100 px-5 py-3 text-sm">
-              <Link href={`/app/contracts/${inv.contractId}`} className="text-emerald-700 hover:underline">
+              <Link href={`/app/contracts/${inv.contractId}`} className="font-medium text-[#3B74E8] hover:text-[#2B244D] hover:underline">
                 Hợp đồng {data.contractCode}
               </Link>
             </p>
           </Card>
         </div>
       </div>
-
-      {canEdit && owed > 0 ? (
-        <Card className="mt-6 print:hidden">
-          <CardHeader title="Ghi nhận thu tiền" description={`Còn nợ ${formatVnd(owed)}`} />
-          <div className="p-5">
-            <PaymentForm invoiceId={inv.id} owed={owed} today={today} />
-          </div>
-        </Card>
-      ) : null}
-
-      {canEdit && isDraft ? (
-        <Card className="mt-6 print:hidden">
-          <CardHeader title="Giảm trừ hoặc thu thêm" description="Khoản thêm tay được giữ lại khi bấm “Tính lại”." />
-          <div className="p-5">
-            <AddLineForm invoiceId={inv.id} />
-          </div>
-        </Card>
-      ) : null}
-
-      {canEdit && (inv.status === "issued" || inv.status === "partially_paid" || inv.status === "paid") && inv.paidAmount === 0 ? (
-        <Card className="mt-6 border-red-200 print:hidden">
-          <details>
-            <summary className="cursor-pointer list-none px-5 py-4 font-medium text-red-700 hover:underline">Hủy hóa đơn…</summary>
-            <div className="px-5 pb-5">
-              <VoidForm invoiceId={inv.id} />
-            </div>
-          </details>
-        </Card>
-      ) : null}
     </>
   );
 }
 
 function ShareCard({ link, message, bankReady }: { link: string; message: string; bankReady: boolean }) {
   return (
-    <Card className="border-emerald-200">
+    <Card className="border-[#8DB9FD]">
       <CardHeader title="Gửi cho người thuê" />
       <div className="flex flex-col gap-3 p-5 text-sm">
-        <p className="whitespace-pre-line rounded-lg bg-zinc-50 p-3 text-zinc-700">{message}</p>
+        <p className="whitespace-pre-line rounded-xl border border-[#EDE8F8] bg-[#FAF8FE] p-3.5 text-[#2B244D]">{message}</p>
         <div className="flex flex-wrap gap-2">
           <CopyButton text={message}>Sao chép tin nhắn</CopyButton>
           <CopyButton text={link}>Sao chép link</CopyButton>
@@ -306,7 +348,7 @@ function ShareCard({ link, message, bankReady }: { link: string; message: string
             href={link}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#8DB9FD] bg-[#E5F0FF] px-3.5 text-xs font-medium text-[#1D4FA8] transition-all duration-150 hover:-translate-y-px hover:bg-[#8DB9FD] hover:text-[#1E1B3A] hover:shadow-[0_4px_12px_-6px_rgba(59,116,232,0.5)] active:translate-y-0 active:scale-[0.98]"
           >
             Xem trang người thuê ↗
           </a>

@@ -3,13 +3,15 @@
 import { useActionState, useState } from "react";
 import { bulkCreateRooms, createRoom } from "@/app/actions/properties";
 import { Field, FormError, FormSuccess, SubmitButton } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 
 /** Add one room, or generate many at once (P101–P305...). */
 export function AddRooms({ propertyId }: { propertyId: string }) {
   const [mode, setMode] = useState<"one" | "bulk">("one");
   return (
     <div>
-      <div role="tablist" aria-label="Cách thêm phòng" className="mb-4 inline-flex rounded-lg bg-zinc-100 p-1 text-sm">
+      <div role="tablist" aria-label="Cách thêm phòng" className="mb-4 inline-flex rounded-xl bg-[#EDE8F8] p-1 text-sm">
         {(
           [
             ["one", "Thêm một phòng"],
@@ -22,8 +24,10 @@ export function AddRooms({ propertyId }: { propertyId: string }) {
             role="tab"
             aria-selected={mode === key}
             onClick={() => setMode(key)}
-            className={`rounded-md px-3 py-1.5 font-medium transition ${
-              mode === key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-600 hover:text-zinc-900"
+            className={`rounded-lg px-3.5 py-1.5 font-medium transition-all duration-150 ${
+              mode === key
+                ? "bg-[#2B244D] text-white shadow-xs"
+                : "text-[#4C466B] hover:bg-white/70 hover:text-[#1E1B3A]"
             }`}
           >
             {label}
@@ -37,6 +41,8 @@ export function AddRooms({ propertyId }: { propertyId: string }) {
 
 function AddRoomForm({ propertyId }: { propertyId: string }) {
   const [state, action, pending] = useActionState(createRoom.bind(null, propertyId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   return (
@@ -84,6 +90,8 @@ function AddRoomForm({ propertyId }: { propertyId: string }) {
 
 function BulkRoomsForm({ propertyId }: { propertyId: string }) {
   const [state, action, pending] = useActionState(bulkCreateRooms.bind(null, propertyId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
   const initial = { prefix: v?.prefix ?? "P", from: v?.floorFrom ?? "1", to: v?.floorTo ?? "3", per: v?.perFloor ?? "5" };

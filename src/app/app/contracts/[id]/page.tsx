@@ -1,21 +1,24 @@
+import { Pencil, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { disablePortalLink, removeMember, setPortalLink } from "@/app/actions/contracts";
+import { disablePortalLink, removeMember, setPortalLink, updateContract } from "@/app/actions/contracts";
 import { CopyButton } from "@/components/copy-button";
+import { FormModalButton, InlineActionButton } from "@/components/modal";
 import { env } from "@/env";
 import { portalMessage } from "@/lib/billing/message";
-import { ButtonLink, Card, CardHeader, ContractBadge, InfoList, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
+import { Card, CardHeader, ContractBadge, InfoList, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
 import { periodLabel } from "@/lib/billing/period";
 import { contractInvoices } from "@/lib/billing/queries";
 import { requireWorkspace } from "@/lib/auth/dal";
-import { getContract, renterOptions } from "@/lib/contracts/queries";
+import { getContract, propertyServices, renterOptions } from "@/lib/contracts/queries";
 import { formatVnd } from "@/lib/money";
 import { CALC_METHOD } from "@/lib/properties/labels";
 import { formatDate, maskIdNumber } from "@/lib/renters/normalize";
 import { canStoreIdNumbers } from "@/lib/renters/pii";
 import { todayInVietnam } from "@/lib/time";
 import { ActionButton } from "../../invoices/invoice-tools";
+import { ContractForm } from "../contract-form";
 import { AddMemberForm, EndContractForm } from "./contract-actions";
 
 export const metadata: Metadata = { title: "Hợp đồng · Stayly" };
@@ -31,13 +34,18 @@ export default function ContractPage({ params }: PageProps<"/app/contracts/[id]"
 async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
   const { workspace } = await requireWorkspace();
   const { contract: c, room, propertyName, members, services } = await getContract((await params).id);
-  const invoiceList = await contractInvoices(c.id);
   const canEdit = workspace.role !== "staff";
   const active = c.status === "active";
   // An ended contract lists everyone who lived there; an active one splits current and past.
   const current = active ? members.filter((m) => !m.leftOn) : members;
   const past = active ? members.filter((m) => m.leftOn) : [];
-  const options = canEdit && active ? (await renterOptions()).filter((r) => !current.some((m) => m.renterId === r.id)) : [];
+  const [invoiceList, allRenters, propSvcs] = await Promise.all([
+    contractInvoices(c.id),
+    canEdit && active ? renterOptions() : Promise.resolve([]),
+    canEdit && active ? propertyServices(room.propertyId) : Promise.resolve([]),
+  ]);
+  const options = allRenters.filter((r) => !current.some((m) => m.renterId === r.id));
+  const today = todayInVietnam();
 
   return (
     <>
@@ -58,9 +66,49 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
         back={{ href: "/app/contracts", label: "Hợp đồng" }}
         actions={
           canEdit && active ? (
-            <ButtonLink href={`/app/contracts/${c.id}/edit`} variant="secondary">
-              Sửa hợp đồng
-            </ButtonLink>
+            <>
+              <FormModalButton
+                variant="secondary"
+                maxWidth="2xl"
+                title={`Sửa hợp đồng ${c.code}`}
+                description={`Phòng ${room.code} · ${propertyName}`}
+                trigger={
+                  <>
+                    <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sửa hợp đồng</span>
+                  </>
+                }
+              >
+                <ContractForm
+                  mode="edit"
+                  action={updateContract.bind(null, c.id)}
+                  propertyId={room.propertyId}
+                  services={propSvcs}
+                  defaults={{
+                    startDate: c.startDate,
+                    endDate: c.endDate,
+                    rentAmount: c.rentAmount,
+                    depositAmount: c.depositAmount,
+                    occupants: c.occupants,
+                    notes: c.notes,
+                  }}
+                  picked={services.map((s) => ({
+                    serviceId: s.serviceId,
+                    quantity: s.quantity,
+                    unitPriceOverride: s.unitPriceOverride,
+                  }))}
+                  today={today}
+                />
+              </FormModalButton>
+              <FormModalButton
+                variant="danger"
+                title={`Kết thúc hợp đồng ${c.code}`}
+                description={`Phòng ${room.code} sẽ chuyển về trạng thái Trống.`}
+                trigger="Kết thúc hợp đồng"
+              >
+                <EndContractForm contractId={c.id} today={today} />
+              </FormModalButton>
+            </>
           ) : null
         }
       />
@@ -114,6 +162,24 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
         <CardHeader
           title="Người thuê"
           description={active ? `${current.length} người đang ở theo hợp đồng` : `${members.length} người đã ở theo hợp đồng`}
+          actions={
+            canEdit && active ? (
+              <FormModalButton
+                variant="secondary"
+                size="xs"
+                title="Thêm người ở cùng"
+                description={`Hợp đồng ${c.code} · Phòng ${room.code}`}
+                trigger={
+                  <>
+                    <UserPlus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Thêm người ở cùng</span>
+                  </>
+                }
+              >
+                <AddMemberForm contractId={c.id} options={options} canStoreIdNumber={canStoreIdNumbers()} />
+              </FormModalButton>
+            ) : null
+          }
         />
         <ul className="divide-y divide-zinc-100">
           {current.map((m) => (
@@ -122,7 +188,7 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
                 <Link href={`/app/renters/${m.renterId}`} className="font-medium text-zinc-900 hover:underline">
                   {m.fullName}
                 </Link>
-                {m.isPrimary ? <span className="ml-2 text-xs font-medium text-emerald-700">Đứng tên</span> : null}
+                {m.isPrimary ? <span className="ml-2 rounded-full bg-[#EEF5FF] px-2 py-0.5 text-[11px] font-medium text-[#2557B7]">Đứng tên</span> : null}
                 {!active && m.leftOn ? <span className="ml-2 text-xs text-zinc-500">đến {formatDate(m.leftOn)}</span> : null}
                 <p className="text-sm text-zinc-500">
                   {[m.phone, maskIdNumber(m.idNumberLast4) && `CCCD ${maskIdNumber(m.idNumberLast4)}`].filter(Boolean).join(" · ") ||
@@ -130,12 +196,13 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
                 </p>
               </div>
               {canEdit && active && !m.isPrimary ? (
-                <form action={removeMember.bind(null, c.id)}>
-                  <input type="hidden" name="memberId" value={m.memberId} />
-                  <button type="submit" className="text-sm text-zinc-500 hover:text-red-700 hover:underline">
-                    Chuyển đi<span className="sr-only"> {m.fullName}</span>
-                  </button>
-                </form>
+                <InlineActionButton
+                  action={removeMember.bind(null, c.id, m.memberId)}
+                  pendingText="Đang xử lý…"
+                  confirm={`Ghi nhận ${m.fullName} chuyển đi khỏi hợp đồng này?`}
+                >
+                  Chuyển đi<span className="sr-only"> {m.fullName}</span>
+                </InlineActionButton>
               ) : null}
             </li>
           ))}
@@ -144,16 +211,6 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
           <p className="border-t border-zinc-100 px-5 py-3 text-sm text-zinc-500">
             Đã chuyển đi: {past.map((m) => `${m.fullName} (${formatDate(m.leftOn)})`).join(", ")}
           </p>
-        ) : null}
-        {canEdit && active ? (
-          <details className="border-t border-zinc-200 bg-zinc-50/50">
-            <summary className="cursor-pointer list-none px-5 py-4 font-medium text-emerald-700 hover:underline">
-              + Thêm người ở cùng
-            </summary>
-            <div className="px-5 pb-5">
-              <AddMemberForm contractId={c.id} options={options} canStoreIdNumber={canStoreIdNumbers()} />
-            </div>
-          </details>
         ) : null}
       </Card>
 
@@ -167,7 +224,7 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
               const owed = i.status === "issued" || i.status === "partially_paid" ? i.total - i.paidAmount : 0;
               return (
                 <li key={i.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <Link href={`/app/invoices/${i.id}`} className="font-medium text-emerald-700 hover:underline">
+                  <Link href={`/app/invoices/${i.id}`} className="font-medium text-[#3B74E8] hover:text-[#2B244D] hover:underline">
                     Kỳ {periodLabel(i.period)} <span className="font-normal text-zinc-500">· {i.code}</span>
                   </Link>
                   <span className="flex items-center gap-3">
@@ -193,19 +250,6 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
             portalMessage({ renterName: members.find((m) => m.isPrimary)?.fullName ?? null, roomCode: room.code, link })
           }
         />
-      ) : null}
-
-      {canEdit && active ? (
-        <Card className="mt-6 border-red-200">
-          <details>
-            <summary className="cursor-pointer list-none px-5 py-4 font-medium text-red-700 hover:underline">
-              Kết thúc hợp đồng…
-            </summary>
-            <div className="px-5 pb-5">
-              <EndContractForm contractId={c.id} today={todayInVietnam()} />
-            </div>
-          </details>
-        </Card>
       ) : null}
     </>
   );
@@ -241,7 +285,7 @@ function PortalCard({
                 href={link}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#8DB9FD] bg-[#E5F0FF] px-3.5 text-xs font-medium text-[#1D4FA8] transition-all duration-150 hover:-translate-y-px hover:bg-[#8DB9FD] hover:text-[#1E1B3A] hover:shadow-[0_4px_12px_-6px_rgba(59,116,232,0.5)] active:translate-y-0 active:scale-[0.98]"
               >
                 Xem trang người thuê ↗
               </a>

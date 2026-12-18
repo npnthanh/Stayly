@@ -11,7 +11,7 @@ export function LoginForm({ login }: { login: (prev: FormState, formData: FormDa
   const next = useSearchParams().get("next") ?? "";
 
   return (
-    <form action={action} className="mt-6 flex flex-col gap-4" noValidate>
+    <form action={action} className="mt-4 flex flex-col gap-3.5" noValidate>
       <FormError message={state?.error} />
       <input type="hidden" name="next" value={next} />
       <Field

@@ -3,10 +3,14 @@
 import { useActionState } from "react";
 import { addMember, endContract } from "@/app/actions/contracts";
 import { Field, FormError, FormSuccess, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 import { RenterPicker } from "../renter-fields";
 
 export function EndContractForm({ contractId, today }: { contractId: string; today: string }) {
   const [state, action, pending] = useActionState(endContract.bind(null, contractId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   if (state?.message) return <FormSuccess message={state.message} />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
@@ -49,6 +53,8 @@ export function AddMemberForm({
   canStoreIdNumber: boolean;
 }) {
   const [state, action, pending] = useActionState(addMember.bind(null, contractId), null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <FormError message={state?.error} />

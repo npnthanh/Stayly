@@ -1,12 +1,15 @@
+import { ArrowRight, Plus, Receipt } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { Card, PageHeader, PanelSkeleton } from "@/components/ui";
+import { createProperty } from "@/app/actions/properties";
+import { FormModalButton } from "@/components/modal";
+import { ButtonLink, Card, PageHeader, PanelSkeleton } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { parsePeriodParam, periodLabel, periodOf, periodParam } from "@/lib/billing/period";
 import { propertyOptions, readingSheet } from "@/lib/billing/queries";
 import { todayInVietnam } from "@/lib/time";
 import { PeriodPicker } from "../period-picker";
+import { PropertyForm } from "../properties/property-form";
 import { ReadingsForm } from "./readings-form";
 
 export const metadata: Metadata = { title: "Chốt số điện nước · Stayly" };
@@ -33,11 +36,22 @@ async function Readings({ searchParams }: { searchParams: Promise<Record<string,
 
   if (!props.length) {
     return (
-      <Card className="p-8 text-center text-zinc-600">
-        Chưa có nhà trọ nào.{" "}
-        <Link href="/app/properties/new" className="font-medium text-emerald-700 hover:underline">
-          Thêm nhà trọ
-        </Link>
+      <Card className="flex flex-col items-center gap-3 p-8 text-center text-[#5E587A]">
+        <p className="text-sm">Chưa có nhà trọ nào để chốt số điện nước.</p>
+        {workspace.role !== "staff" ? (
+          <FormModalButton
+            title="Thêm nhà trọ mới"
+            description="Tạo nhà trọ trước khi thêm phòng và chốt chỉ số."
+            trigger={
+              <>
+                <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+                <span>Thêm nhà trọ</span>
+              </>
+            }
+          >
+            <PropertyForm action={createProperty} isNew />
+          </FormModalButton>
+        ) : null}
       </Card>
     );
   }
@@ -57,12 +71,19 @@ async function Readings({ searchParams }: { searchParams: Promise<Record<string,
         </Card>
       )}
       {workspace.role !== "staff" ? (
-        <p className="mt-4 text-sm text-zinc-600">
-          Chốt xong thì{" "}
-          <Link href={`/app/invoices?period=${periodParam(period)}`} className="font-medium text-emerald-700 hover:underline">
-            tạo hóa đơn kỳ {periodLabel(period)} →
-          </Link>
-        </p>
+        <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-[#DDD6F3] bg-gradient-to-r from-[#EEF5FF] via-[#F6F3FC] to-[#FFF4EE] px-5 py-4 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#1E1B3A]">Chốt xong chỉ số điện nước?</p>
+            <p className="text-xs text-[#5E587A]">
+              Chuyển sang lập và phát hành hóa đơn tiền phòng kỳ {periodLabel(period)} cho tất cả các phòng.
+            </p>
+          </div>
+          <ButtonLink href={`/app/invoices?period=${periodParam(period)}`} variant="peach" className="group shrink-0">
+            <Receipt className="size-4" strokeWidth={1.85} aria-hidden="true" />
+            <span>Tạo hóa đơn kỳ {periodLabel(period)}</span>
+            <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+          </ButtonLink>
+        </div>
       ) : null}
     </>
   );

@@ -2,7 +2,6 @@
 
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Tx } from "@/db";
 import { contractMembers, contractServices, contracts, renters, rooms, services } from "@/db/schema";
@@ -186,9 +185,9 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
   }
   if (Object.keys(fieldErrors).length || !terms.success) return { fieldErrors, values: formValues(formData) };
 
-  let contractId: string;
+  let created: { id: string; code: string };
   try {
-    contractId = await withRetryOnCodeClash(() =>
+    created = await withRetryOnCodeClash(() =>
       tenantQuery(async (tx) => {
         const [room] = await tx
           .select({ id: rooms.id, status: rooms.status, propertyId: rooms.propertyId, code: rooms.code, maxOccupants: rooms.maxOccupants })
@@ -234,7 +233,7 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
         }
         await tx.update(rooms).set({ status: "occupied" }).where(eq(rooms.id, room.id));
         await audit(tx, { tenantId, actorUserId: session.user.id, action: "contract.create", entity: "contract", entityId: c.id, data: { code: c.code } });
-        return c.id;
+        return { id: c.id, code: c.code };
       }),
     );
   } catch (err) {
@@ -245,7 +244,10 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
     throw err;
   }
 
-  redirect(`/app/contracts/${contractId}`);
+  refresh();
+  const message = `Đã tạo hợp đồng ${created.code}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/contracts/${created.id}` };
 }
 
 /** Two contracts created at the same moment can pick the same code; retry with the next one. */
@@ -293,7 +295,10 @@ export async function updateContract(contractId: string, _prev: FormState, formD
     if (err instanceof UserError) return userErrorState(err, formData);
     throw err;
   }
-  redirect(`/app/contracts/${id}`);
+  refresh();
+  const message = "Đã cập nhật hợp đồng.";
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/contracts/${id}` };
 }
 
 /* ---------------------------------- end --------------------------------- */
@@ -398,19 +403,20 @@ export async function addMember(contractId: string, _prev: FormState, formData: 
   return { message: "Đã thêm người ở cùng. Nhớ cập nhật số người ở nếu nước tính theo đầu người." };
 }
 
-export async function removeMember(contractId: string, formData: FormData): Promise<void> {
+export async function removeMember(contractId: string, memberId: string): Promise<FormState> {
   const { session, workspace } = await requireRole(...EDITORS);
   const id = z.uuid().parse(contractId);
-  const memberId = z.uuid().parse(formData.get("memberId"));
+  const mid = z.uuid().parse(memberId);
   await tenantQuery(async (tx) => {
     // The primary renter signs the contract and cannot be removed; end the contract instead.
     await tx
       .update(contractMembers)
       .set({ leftOn: todayInVietnam() })
-      .where(and(eq(contractMembers.id, memberId), eq(contractMembers.contractId, id), eq(contractMembers.isPrimary, false)));
-    await audit(tx, { tenantId: workspace.id, actorUserId: session.user.id, action: "contract.remove_member", entity: "contract", entityId: id, data: { memberId } });
+      .where(and(eq(contractMembers.id, mid), eq(contractMembers.contractId, id), eq(contractMembers.isPrimary, false)));
+    await audit(tx, { tenantId: workspace.id, actorUserId: session.user.id, action: "contract.remove_member", entity: "contract", entityId: id, data: { memberId: mid } });
   });
   refresh();
+  return { message: "Đã ghi nhận người ở cùng chuyển đi." };
 }
 
 /* ----------------------------- renter portal ---------------------------- */

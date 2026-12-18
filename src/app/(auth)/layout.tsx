@@ -1,15 +1,40 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BrandLogo } from "@/components/brand";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center bg-zinc-50 px-4 py-12 sm:py-20">
-      <Link href="/" className="mb-8 text-xl font-semibold tracking-tight text-emerald-800">
-        Stayly
-      </Link>
-      <main className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        {children}
-      </main>
+    <div className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#1E1B3A] px-4 py-4 sm:px-6">
+      {/* Full-bleed twilight architecture background in #8DB9FD / #EDE8F8 / #F5B69E */}
+      <Image
+        src="/images/auth-bg.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover object-center"
+      />
+
+      {/* Soft atmospheric scrim so the centered frosted card stays crisp */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#8DB9FD]/22 via-[#EDE8F8]/12 to-[#1E1B3A]/32"
+      />
+
+      {/* Centered Logo Pill + Frosted Glass Auth Card */}
+      <div className="relative z-10 flex max-h-full w-full max-w-[440px] flex-col items-center">
+        <Link
+          href="/"
+          className="mb-3.5 inline-flex shrink-0 items-center rounded-full border border-white/85 bg-white/85 px-3.5 py-1.5 shadow-[0_10px_28px_-10px_rgba(30,27,58,0.32)] backdrop-blur-md transition-all duration-150 hover:-translate-y-px hover:bg-white"
+        >
+          <BrandLogo />
+        </Link>
+
+        <main className="w-full overflow-y-auto rounded-3xl border border-white/85 bg-white/90 p-5 shadow-[0_28px_70px_-16px_rgba(30,27,58,0.44)] backdrop-blur-xl sm:p-6">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

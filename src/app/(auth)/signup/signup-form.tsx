@@ -10,7 +10,7 @@ export function SignupForm() {
   const e = state?.fieldErrors;
 
   return (
-    <form action={action} className="mt-6 flex flex-col gap-4" noValidate>
+    <form action={action} className="mt-4 flex flex-col gap-3" noValidate>
       <FormError message={state?.error} />
       <Field label="Họ tên" name="fullName" autoComplete="name" required defaultValue={v?.fullName} error={e?.fullName} />
       <Field
@@ -29,7 +29,7 @@ export function SignupForm() {
         autoComplete="new-password"
         required
         minLength={8}
-        hint="Ít nhất 8 ký tự."
+        placeholder="Ít nhất 8 ký tự"
         error={e?.password}
       />
       <Field
@@ -38,10 +38,10 @@ export function SignupForm() {
         placeholder="Nhà trọ Hoa Sứ"
         required
         defaultValue={v?.workspaceName}
-        hint="Có thể đổi sau. Nếu bạn có nhiều nhà, các nhà đều nằm trong cùng một tài khoản này."
+        hint="Có thể đổi sau. Nhiều nhà vẫn quản lý trong cùng tài khoản."
         error={e?.workspaceName}
       />
-      <SubmitButton pending={pending} pendingText="Đang tạo tài khoản…">
+      <SubmitButton pending={pending} pendingText="Đang tạo tài khoản…" className="mt-1">
         Tạo tài khoản
       </SubmitButton>
     </form>

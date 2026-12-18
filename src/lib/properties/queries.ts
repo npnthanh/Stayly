@@ -58,7 +58,9 @@ export function listRooms(propertyId: string) {
         baseRent: rooms.baseRent,
         maxOccupants: rooms.maxOccupants,
         status: rooms.status,
+        notes: rooms.notes,
         contractId: contracts.id,
+        hasContracts: sql<boolean>`exists (select 1 from ${contracts} c where c.room_id = ${rooms.id})`,
       })
       .from(rooms)
       // At most one active contract per room (unique index), so this never duplicates rows.

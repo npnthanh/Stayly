@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { changePlan, changeStatus, extendTrial } from "@/app/actions/admin";
 import { Field, FormError, FormSuccess, SelectField, SubmitButton, TextareaField } from "@/components/form";
+import { useActionToast } from "@/components/toast";
 import { formatVnd } from "@/lib/money";
 import { TENANT_STATUS, TENANT_STATUSES, type TenantStatus } from "@/lib/workspace-status";
 
@@ -10,6 +11,7 @@ type PlanOption = { id: string; name: string; maxRooms: number | null; priceMont
 
 export function PlanForm({ tenantId, current, plans }: { tenantId: string; current: string | null; plans: PlanOption[] }) {
   const [state, action, pending] = useActionState(changePlan.bind(null, tenantId), null);
+  useActionToast(state);
   return (
     <form action={action} className="flex flex-col gap-3" noValidate>
       <FormError message={state?.error} />
@@ -36,6 +38,7 @@ export function PlanForm({ tenantId, current, plans }: { tenantId: string; curre
 
 export function StatusForm({ tenantId, current }: { tenantId: string; current: TenantStatus }) {
   const [state, action, pending] = useActionState(changeStatus.bind(null, tenantId), null);
+  useActionToast(state);
   const v = state?.values;
   return (
     <form action={action} className="flex flex-col gap-3" noValidate>
@@ -73,6 +76,7 @@ export function StatusForm({ tenantId, current }: { tenantId: string; current: T
 
 export function TrialForm({ tenantId }: { tenantId: string }) {
   const [state, action, pending] = useActionState(extendTrial.bind(null, tenantId), null);
+  useActionToast(state);
   return (
     <form action={action} className="flex flex-col gap-3" noValidate>
       <FormError message={state?.error} />

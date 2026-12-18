@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import type { FormState } from "@/app/actions/form-state";
 import { Field, FormError, SelectField, SubmitButton, TextareaField } from "@/components/form";
+import { useModalClose } from "@/components/modal";
+import { useActionToast } from "@/components/toast";
 import { formatNumber, formatVnd } from "@/lib/money";
 import { CALC_METHOD, type CalcMethod } from "@/lib/properties/labels";
 import { addMonths } from "@/lib/renters/normalize";
@@ -59,6 +61,8 @@ type Props = {
 
 export function ContractForm(props: Props) {
   const [state, formAction, pending] = useActionState(props.action, null);
+  const closeModal = useModalClose();
+  useActionToast(state, closeModal ?? undefined);
   const v = state?.values;
   const e = state?.fieldErrors;
 
@@ -72,15 +76,17 @@ export function ContractForm(props: Props) {
   const rentDefault = v?.rentAmount ?? (d ? formatNumber(d.rentAmount) : room ? formatNumber(room.baseRent) : "");
   const depositDefault = v?.depositAmount ?? (d ? formatNumber(d.depositAmount) : room ? formatNumber(room.baseRent) : "");
   const startDefault = v?.startDate ?? d?.startDate ?? props.today;
+  const endDefault = v?.endDate ?? d?.endDate ?? "";
 
-  const endRef = useRef<HTMLInputElement>(null);
-  const startRef = useRef<HTMLInputElement>(null);
+  const [startDate, setStartDate] = useState(startDefault);
+  const [endDate, setEndDate] = useState(endDefault);
   const setTerm = (months: number) => {
-    if (endRef.current) endRef.current.value = addMonths(startRef.current?.value || props.today, months);
+    setEndDate(addMonths(startDate || props.today, months));
   };
 
   return (
     <form action={formAction} className="flex flex-col gap-8" noValidate>
+      {closeModal ? <input type="hidden" name="_modal" value="1" /> : null}
       <FormError message={state?.error} />
 
       {props.mode === "create" ? (
@@ -119,14 +125,21 @@ export function ContractForm(props: Props) {
       <section key={roomId} className="flex flex-col gap-4">
         <h2 className="font-semibold text-zinc-900">Điều khoản</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Ngày bắt đầu" name="startDate" type="date" ref={startRef} defaultValue={startDefault} error={e?.startDate} />
+          <Field
+            label="Ngày bắt đầu"
+            name="startDate"
+            type="date"
+            value={startDate}
+            onChange={(ev) => setStartDate(ev.target.value)}
+            error={e?.startDate}
+          />
           <div className="flex flex-col gap-1.5">
             <Field
               label="Ngày kết thúc"
               name="endDate"
               type="date"
-              ref={endRef}
-              defaultValue={v?.endDate ?? d?.endDate ?? ""}
+              value={endDate}
+              onChange={(ev) => setEndDate(ev.target.value)}
               hint="Để trống nếu không có thời hạn."
               error={e?.endDate}
             />
@@ -136,7 +149,7 @@ export function ContractForm(props: Props) {
                   key={m}
                   type="button"
                   onClick={() => setTerm(m)}
-                  className="rounded-md border border-zinc-300 px-2 py-1 text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-lg border border-[#D8CEF2] bg-[#FAF8FE] px-2.5 py-1 text-xs font-medium text-[#2B244D] transition-all duration-150 hover:-translate-y-px hover:border-[#8DB9FD] hover:bg-[#EEF5FF] active:scale-[0.98]"
                 >
                   {m} tháng
                 </button>
@@ -206,7 +219,7 @@ function ServiceRow({ service: s, values, picked }: { service: ServiceOption; va
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <label className="flex items-start gap-3">
-        <input type="checkbox" name={`svc_${s.id}`} defaultChecked={checked} className="mt-1 size-4 accent-emerald-700" />
+        <input type="checkbox" name={`svc_${s.id}`} defaultChecked={checked} className="mt-1 size-4 accent-[#2B244D]" />
         <span>
           <span className="font-medium text-zinc-900">{s.name}</span>
           <span className="block text-sm text-zinc-500">

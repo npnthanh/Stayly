@@ -119,7 +119,7 @@ export function RenterPicker({
               defaultChecked={mode === key}
               onChange={() => setMode(key)}
               disabled={key === "existing" && options.length === 0}
-              className="accent-emerald-700"
+              className="accent-[#2B244D]"
             />
             {label}
           </label>

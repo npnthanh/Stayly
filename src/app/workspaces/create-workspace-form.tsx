@@ -2,12 +2,15 @@
 
 import { useActionState } from "react";
 import { createWorkspace } from "@/app/actions/workspace";
-import { Field, SubmitButton } from "@/components/form";
+import { Field, FormError, SubmitButton } from "@/components/form";
+import { useActionToast } from "@/components/toast";
 
 export function CreateWorkspaceForm() {
   const [state, action, pending] = useActionState(createWorkspace, null);
+  useActionToast(state);
   return (
     <form action={action} className="mt-3 flex flex-col gap-3" noValidate>
+      <FormError message={state?.error} />
       <Field
         label="Tên nhà trọ hoặc công ty"
         name="name"

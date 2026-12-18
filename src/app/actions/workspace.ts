@@ -38,5 +38,5 @@ export async function createWorkspace(_prev: FormState, formData: FormData): Pro
     insertWorkspace(tx, { name: parsed.data.name, ownerUserId: session.user.id }),
   );
   await setActiveTenant(session.sessionId, tenant.id);
-  redirect("/app");
+  return { message: `Đã tạo không gian ${parsed.data.name}.`, redirectTo: "/app" };
 }

@@ -1,8 +1,9 @@
+import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { setPaymentIgnored } from "@/app/actions/payments";
-import { Card, PageHeader, PanelSkeleton } from "@/components/ui";
+import { ButtonLink, Card, EmptyState, PageHeader, PanelSkeleton } from "@/components/ui";
 import { requireWorkspace } from "@/lib/auth/dal";
 import { BANK_PAYMENT_STATUS } from "@/lib/billing/labels";
 import { formatVnd } from "@/lib/money";
@@ -18,7 +19,7 @@ export default function PaymentsPage({ searchParams }: PageProps<"/app/payments"
     <>
       <PageHeader
         title="Tiền vào"
-        description="Các khoản chuyển khoản SePay báo về. Khoản có mã STL… của hóa đơn được gạch nợ tự động; khoản còn lại chờ bạn xử lý ở đây."
+        description="Các khoản chuyển khoản SePay báo về. Khoản có mã STL… được gạch nợ tự động; khoản còn lại chờ bạn gán tay."
       />
       <Suspense fallback={<PanelSkeleton rows={5} />}>
         <Payments searchParams={searchParams} />
@@ -45,14 +46,14 @@ async function Payments({ searchParams }: { searchParams: Promise<Record<string,
 
   return (
     <>
-      <nav aria-label="Lọc tiền vào" className="mb-4 inline-flex rounded-lg bg-zinc-100 p-1 text-sm">
+      <nav aria-label="Lọc tiền vào" className="mb-5 inline-flex rounded-xl bg-[#EDE8F8] p-1 text-sm">
         {tabs.map((t) => (
           <Link
             key={t.key}
             href={t.href}
             aria-current={view === t.key ? "page" : undefined}
-            className={`rounded-md px-3 py-1.5 font-medium transition ${
-              view === t.key ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-600 hover:text-zinc-900"
+            className={`rounded-lg px-3.5 py-1.5 font-medium transition-colors ${
+              view === t.key ? "bg-[#2B244D] text-white" : "text-[#4C466B] hover:text-[#1E1B3A]"
             }`}
           >
             {t.label}
@@ -61,23 +62,25 @@ async function Payments({ searchParams }: { searchParams: Promise<Record<string,
       </nav>
 
       {list.length === 0 ? (
-        <Card className="p-8 text-center text-zinc-600">
-          {view === "review" ? (
-            <>Không có khoản nào cần xử lý.</>
-          ) : (
-            <>
-              Chưa nhận khoản chuyển khoản nào qua SePay.{" "}
-              {workspace.role === "owner" ? (
-                <Link href="/app/settings" className="font-medium text-emerald-700 hover:underline">
-                  Kết nối SePay trong Cài đặt
-                </Link>
-              ) : null}
-            </>
-          )}
-        </Card>
+        <EmptyState
+          icon={<Wallet className="size-5" strokeWidth={1.75} />}
+          title={view === "review" ? "Không có khoản nào cần xử lý" : "Chưa nhận giao dịch nào qua SePay"}
+          description={
+            view === "review"
+              ? "Mọi giao dịch chuyển khoản đều đã khớp hóa đơn hoặc được xử lý xong."
+              : "Kết nối tài khoản ngân hàng với SePay trong Cài đặt để tự động nhận biến động số dư và gạch nợ."
+          }
+          action={
+            view === "all" && workspace.role === "owner" ? (
+              <ButtonLink href="/app/settings" variant="primary" size="sm">
+                Kết nối SePay trong Cài đặt
+              </ButtonLink>
+            ) : null
+          }
+        />
       ) : (
         <Card>
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-[#F0ECFA]">
             {list.map((p) => {
               const left = p.amount - p.allocated;
               const s = BANK_PAYMENT_STATUS[p.status];
@@ -86,23 +89,25 @@ async function Payments({ searchParams }: { searchParams: Promise<Record<string,
                 <li key={p.id} className="flex flex-col gap-3 px-5 py-4 text-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-base font-semibold tabular-nums text-zinc-900">{formatVnd(p.amount)}</p>
-                      <p className="text-zinc-500">{formatDateTime(p.paidAt)}</p>
-                      <p className="mt-1 break-words text-zinc-800">{p.content || <span className="text-zinc-400">(không có nội dung)</span>}</p>
-                      {p.note ? <p className="text-xs text-zinc-500">{p.note}</p> : null}
+                      <p className="text-base font-semibold tabular-nums text-[#1E1B3A]">{formatVnd(p.amount)}</p>
+                      <p className="text-xs text-[#6C668A]">{formatDateTime(p.paidAt)}</p>
+                      <p className="mt-1.5 break-words text-sm text-[#2B244D]">
+                        {p.content || <span className="text-[#8A83A8]">(không có nội dung)</span>}
+                      </p>
+                      {p.note ? <p className="mt-0.5 text-xs text-[#6C668A]">{p.note}</p> : null}
                     </div>
-                    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
+                    <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${s.tone}`}>
                       {p.status === "ignored" && p.allocated > 0 ? "Bỏ qua phần dư" : s.label}
                       {(p.status === "partially_matched" || p.status === "ignored") && p.allocated > 0 ? ` ${formatVnd(left)}` : ""}
                     </span>
                   </div>
                   {p.invoices.length ? (
-                    <p className="text-zinc-600">
+                    <p className="text-xs text-[#5E587A]">
                       Đã gạch:{" "}
                       {p.invoices.map((a, i) => (
                         <span key={a.invoiceId}>
                           {i ? ", " : ""}
-                          <Link href={`/app/invoices/${a.invoiceId}`} className="font-medium text-emerald-700 hover:underline">
+                          <Link href={`/app/invoices/${a.invoiceId}`} className="font-mono font-semibold text-[#3B74E8] hover:underline">
                             {a.code}
                           </Link>{" "}
                           ({formatVnd(a.amount)})
@@ -111,7 +116,7 @@ async function Payments({ searchParams }: { searchParams: Promise<Record<string,
                     </p>
                   ) : null}
                   {canEdit && needsWork ? (
-                    <div className="flex flex-col gap-3 rounded-lg bg-zinc-50 p-3">
+                    <div className="flex flex-col gap-3 rounded-xl border border-[#EDE8F8] bg-[#FAF8FE] p-3.5">
                       <AssignForm paymentId={p.id} options={options} />
                       <div>
                         <ActionButton action={setPaymentIgnored.bind(null, p.id, true)} pendingText="Đang lưu…">

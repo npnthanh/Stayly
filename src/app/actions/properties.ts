@@ -2,7 +2,6 @@
 
 import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { properties, rooms, services } from "@/db/schema";
 import { requireRole, tenantQuery } from "@/lib/auth/dal";
@@ -52,7 +51,10 @@ export async function createProperty(_prev: FormState, formData: FormData): Prom
     return p.id;
   });
 
-  redirect(`/app/properties/${id}`);
+  refresh();
+  const message = `Đã thêm nhà trọ ${parsed.data.name}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/properties/${id}` };
 }
 
 export async function updateProperty(propertyId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -65,7 +67,10 @@ export async function updateProperty(propertyId: string, _prev: FormState, formD
     tx.update(properties).set(parsed.data).where(eq(properties.id, id)).returning({ id: properties.id }),
   );
   if (updated.length === 0) return { error: "Không tìm thấy nhà này." };
-  redirect(`/app/properties/${id}`);
+  refresh();
+  const message = `Đã cập nhật nhà trọ ${parsed.data.name}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/properties/${id}` };
 }
 
 /* -------------------------------- rooms -------------------------------- */
@@ -189,7 +194,10 @@ export async function updateRoom(roomId: string, _prev: FormState, formData: For
     throw err;
   }
   if (!propertyId) return { error: "Không tìm thấy phòng này." };
-  redirect(`/app/properties/${propertyId}`);
+  refresh();
+  const message = `Đã cập nhật phòng ${parsed.data.code}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/properties/${propertyId}` };
 }
 
 export async function deleteRoom(roomId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -197,11 +205,14 @@ export async function deleteRoom(roomId: string, _prev: FormState, formData: For
   const id = z.uuid().parse(roomId);
   if (formData.get("confirm") !== "on") return { error: "Đánh dấu ô xác nhận để xóa phòng." };
 
-  let propertyId: string | undefined;
+  let deleted: { propertyId: string; code: string } | undefined;
   try {
-    propertyId = await tenantQuery(async (tx) => {
-      const [row] = await tx.delete(rooms).where(eq(rooms.id, id)).returning({ propertyId: rooms.propertyId });
-      return row?.propertyId;
+    deleted = await tenantQuery(async (tx) => {
+      const [row] = await tx
+        .delete(rooms)
+        .where(eq(rooms.id, id))
+        .returning({ propertyId: rooms.propertyId, code: rooms.code });
+      return row;
     });
   } catch (err) {
     if (isForeignKeyViolation(err)) {
@@ -209,8 +220,11 @@ export async function deleteRoom(roomId: string, _prev: FormState, formData: For
     }
     throw err;
   }
-  if (!propertyId) return { error: "Không tìm thấy phòng này." };
-  redirect(`/app/properties/${propertyId}`);
+  if (!deleted) return { error: "Không tìm thấy phòng này." };
+  refresh();
+  const message = `Đã xóa phòng ${deleted.code}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/properties/${deleted.propertyId}` };
 }
 
 /* ------------------------------- services ------------------------------ */
@@ -281,5 +295,8 @@ export async function updateService(serviceId: string, _prev: FormState, formDat
       .returning({ propertyId: services.propertyId }),
   );
   if (!row) return { error: "Không tìm thấy dịch vụ này." };
-  redirect(`/app/properties/${row.propertyId}#services`);
+  refresh();
+  const message = `Đã cập nhật dịch vụ ${parsed.data.name}.`;
+  if (formData.get("_modal") === "1") return { message };
+  return { message, redirectTo: `/app/properties/${row.propertyId}#services` };
 }
