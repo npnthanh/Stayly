@@ -114,6 +114,7 @@ export async function getInvoice(id: string) {
           paidAt: payments.paidAt,
           amount: paymentAllocations.amount,
           note: payments.note,
+          bank: sql<boolean>`${payments.providerTxnId} is not null`,
         })
         .from(paymentAllocations)
         .innerJoin(payments, eq(payments.id, paymentAllocations.paymentId))

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveBankAccount, saveInvoiceSettings } from "@/app/actions/settings";
+import { saveBankAccount, saveInvoiceSettings, saveSepaySecret } from "@/app/actions/settings";
 import { Field, FormError, FormSuccess, SelectField, SubmitButton } from "@/components/form";
 import { BANKS } from "@/lib/payments/banks";
 
@@ -85,6 +85,31 @@ export function InvoiceSettingsForm({ roundingStep, autoInvoice }: { roundingSte
       <div>
         <SubmitButton pending={pending} pendingText="Đang lưu…">
           Lưu
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function SepaySecretForm({ hasSecret }: { hasSecret: boolean }) {
+  const [state, action, pending] = useActionState(saveSepaySecret, null);
+  return (
+    <form action={action} className="flex flex-col gap-3" noValidate>
+      <FormError message={state?.error} />
+      <FormSuccess message={state?.message} />
+      <Field
+        label={hasSecret ? "Khóa mới (chỉ khi đổi khóa bên SePay)" : "Khóa xác thực từ SePay"}
+        name="secret"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        hint="API Key hoặc Secret Key (HMAC) của webhook. Stayly lưu đã mã hóa và không hiện lại."
+        error={state?.fieldErrors?.secret}
+        className="sm:max-w-md"
+      />
+      <div>
+        <SubmitButton pending={pending} pendingText="Đang lưu…">
+          {hasSecret ? "Đổi khóa" : "Lưu khóa"}
         </SubmitButton>
       </div>
     </form>

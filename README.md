@@ -125,6 +125,16 @@ Chủ trọ bật trong Cài đặt → Hóa đơn (`tenants.settings.autoInvoic
 - Kết nối owner chỉ dùng để đổi token thành workspace; mọi dữ liệu trên trang đọc qua RLS. Trang không hiện số điện thoại, CCCD hay điều khoản hợp đồng.
 - `APP_URL` trong `.env` quyết định link gửi đi; đặt đúng tên miền khi chạy thật.
 
+## Tự động gạch nợ qua SePay
+
+Stayly không giữ tiền: người thuê chuyển thẳng vào tài khoản của chủ trọ, còn [SePay](https://sepay.vn) theo dõi tài khoản đó và báo về Stayly qua webhook.
+
+- **Kết nối** (chủ trọ, Cài đặt → "Tự động gạch nợ qua SePay"): bấm "Bật và lấy URL webhook" để có URL riêng `/api/webhooks/sepay/<mã>` (mã 24 ký tự ngẫu nhiên, định tuyến về đúng workspace). Trong SePay tạo webhook "Có tiền vào", dán URL, chọn xác thực API Key hoặc HMAC-SHA256, kiểu JSON, bật gửi lại khi lỗi. Dán khóa SePay vào Stayly; khóa lưu mã hóa bằng `DATA_ENCRYPTION_KEY`. Tắt thì URL cũ bị từ chối ngay.
+- **Xác thực:** chỉ nhận request có `Authorization: Apikey <khóa>` hoặc chữ ký `X-SePay-Signature` hợp lệ trên `<timestamp>.<body>` (lệch tối đa 5 phút). Sai thì 401.
+- **Khớp:** tìm mã `STL…` của hóa đơn trong nội dung chuyển khoản (chịu được chữ thường, khoảng trắng, gõ nhầm O/0, I/L/1), gạch vào hóa đơn đã phát hành, kỳ cũ trước, không vượt số còn nợ. Tiền chuyển ra bị bỏ qua.
+- **Chống trùng:** SePay gửi lại cùng `id` khi thử lại; `payments(bank_account_id, provider_txn_id)` là unique nên lần sau không ghi gì và vẫn trả `{"success": true}`.
+- **Tiền vào** (`/app/payments`): khoản không có mã, hoặc dư sau khi gạch, chờ chủ trọ/quản lý gán vào hóa đơn hoặc bỏ qua. Trên trang hóa đơn, khoản chuyển khoản chỉ "Gỡ khỏi hóa đơn" (quay lại Tiền vào), không xóa được. Mọi thao tác ghi `audit_logs`.
+
 ## Trang cho người thuê (`/r/<mã>`)
 
 Mỗi hợp đồng có thể có một link cố định để người thuê tự xem, không cần tài khoản.
@@ -219,5 +229,5 @@ src/lib/payments/reference.ts  Mã chuyển khoản STLxxxxxx, đọc nội dung
 ## Việc tiếp theo
 
 - Mời thành viên vào workspace, quên mật khẩu (cần dịch vụ gửi email)
-- Webhook SePay/Casso và khớp thanh toán
+- Casso / payOS (cùng luồng với SePay)
 - Đăng ký Zalo OA và template ZNS

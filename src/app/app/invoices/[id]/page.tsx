@@ -243,7 +243,8 @@ async function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
                       <form action={deletePayment.bind(null, inv.id)}>
                         <input type="hidden" name="paymentId" value={p.id} />
                         <button type="submit" className="text-xs text-zinc-500 hover:text-red-700 hover:underline">
-                          Xóa<span className="sr-only"> khoản thu {formatVnd(p.amount)}</span>
+                          {p.bank ? "Gỡ khỏi hóa đơn" : "Xóa"}
+                          <span className="sr-only"> khoản thu {formatVnd(p.amount)}</span>
                         </button>
                       </form>
                     ) : null}

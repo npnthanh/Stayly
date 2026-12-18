@@ -30,6 +30,7 @@ import { loadReadingSheet } from "@/lib/billing/sheet";
 import { invalid, money, optionalText, read, requiredDate } from "@/lib/form-fields";
 import { formValues } from "@/lib/forms";
 import { formatNumber, formatVnd } from "@/lib/money";
+import { syncPaid, syncPaymentStatus } from "@/lib/payments/allocate";
 import { formatDate } from "@/lib/renters/normalize";
 import { todayInVietnam } from "@/lib/time";
 import type { FormState } from "./form-state";
@@ -378,17 +379,6 @@ const paymentSchema = z.object({
 });
 
 /** Paid amount and status always follow the allocations, never a running total. */
-async function syncPaid(tx: Tx, invoiceId: string) {
-  const [{ paid }] = await tx
-    .select({ paid: sql<number>`coalesce(sum(${paymentAllocations.amount}), 0)`.mapWith(Number) })
-    .from(paymentAllocations)
-    .where(eq(paymentAllocations.invoiceId, invoiceId));
-  const [inv] = await tx.select({ total: invoices.total }).from(invoices).where(eq(invoices.id, invoiceId));
-  const status = paid <= 0 ? "issued" : paid >= inv.total ? "paid" : "partially_paid";
-  await tx.update(invoices).set({ paidAmount: paid, status }).where(eq(invoices.id, invoiceId));
-  return { paid, status };
-}
-
 export async function recordPayment(invoiceId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const { session, workspace } = await requireRole(...EDITORS);
   const parsed = paymentSchema.safeParse(read(formData, ["amount", "method", "paidOn", "note"]));
@@ -441,13 +431,21 @@ export async function deletePayment(invoiceId: string, formData: FormData): Prom
         .from(paymentAllocations)
         .where(and(eq(paymentAllocations.paymentId, paymentId), eq(paymentAllocations.invoiceId, inv.id)));
       if (!alloc) return;
-      // Manual payments are recorded for a single invoice; deleting the payment removes its allocation.
-      await tx.delete(payments).where(and(eq(payments.id, paymentId), sql`${payments.providerTxnId} is null`));
+      // A manual payment is recorded for one invoice, so it is deleted with its allocation.
+      // A bank transfer really happened: it is only taken off this invoice and goes back
+      // to "Tiền vào" to be matched again.
+      const [p] = await tx.select({ bank: sql<boolean>`${payments.providerTxnId} is not null` }).from(payments).where(eq(payments.id, paymentId));
+      if (p?.bank) {
+        await tx.delete(paymentAllocations).where(and(eq(paymentAllocations.paymentId, paymentId), eq(paymentAllocations.invoiceId, inv.id)));
+        await syncPaymentStatus(tx, paymentId);
+      } else {
+        await tx.delete(payments).where(eq(payments.id, paymentId));
+      }
       await syncPaid(tx, inv.id);
       await audit(tx, {
         tenantId: workspace.id,
         actorUserId: session.user.id,
-        action: "payment.delete",
+        action: p?.bank ? "payment.unallocate" : "payment.delete",
         entity: "invoice",
         entityId: inv.id,
         data: { paymentId, amount: alloc.amount },
