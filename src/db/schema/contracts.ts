@@ -66,6 +66,11 @@ export const contracts = pgTable(
     /** Số người ở, dùng cho dịch vụ tính theo đầu người. */
     occupants: smallint().notNull().default(1),
     notes: text(),
+    /**
+     * Khóa khó đoán của trang người thuê /r/<token> (hóa đơn, công nợ của hợp đồng).
+     * null = chưa tạo hoặc đã tắt. Đổi giá trị thì link cũ hết hiệu lực.
+     */
+    portalToken: text().unique(),
     ...timestamps,
   },
   (t) => [

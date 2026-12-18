@@ -12,6 +12,7 @@ import { isUniqueViolation } from "@/lib/db-errors";
 import { invalid, money, optionalDate, optionalText, read, requiredDate, requiredInt } from "@/lib/form-fields";
 import { formValues } from "@/lib/forms";
 import { parseVnd } from "@/lib/money";
+import { generatePublicToken } from "@/lib/payments/reference";
 import { contractCode, formatDate, normalizeIdNumber, normalizePhone } from "@/lib/renters/normalize";
 import { canStoreIdNumbers, decryptIdNumber, encryptIdNumber } from "@/lib/renters/pii";
 import { todayInVietnam } from "@/lib/time";
@@ -410,6 +411,57 @@ export async function removeMember(contractId: string, formData: FormData): Prom
     await audit(tx, { tenantId: workspace.id, actorUserId: session.user.id, action: "contract.remove_member", entity: "contract", entityId: id, data: { memberId } });
   });
   refresh();
+}
+
+/* ----------------------------- renter portal ---------------------------- */
+
+/**
+ * Turns the renter's page (/r/<token>) on, or gives it a new link: "rotate" makes
+ * any link already sent stop working, e.g. when a renter's phone changes hands.
+ */
+export async function setPortalLink(contractId: string, mode: "create" | "rotate"): Promise<FormState> {
+  const { session, workspace } = await requireRole(...EDITORS);
+  const id = z.uuid().parse(contractId);
+  const result = await tenantQuery(async (tx) => {
+    const [c] = await tx
+      .select({ status: contracts.status, portalToken: contracts.portalToken })
+      .from(contracts)
+      .where(eq(contracts.id, id))
+      .for("update");
+    if (!c) return { error: "Không tìm thấy hợp đồng này." };
+    if (c.status === "draft") return { error: "Hợp đồng nháp chưa có trang cho người thuê." };
+    if (mode === "create" && c.portalToken) return { message: "Link đã có sẵn." };
+
+    await tx.update(contracts).set({ portalToken: generatePublicToken() }).where(eq(contracts.id, id));
+    await audit(tx, {
+      tenantId: workspace.id,
+      actorUserId: session.user.id,
+      action: mode === "create" ? "contract.portal_link_create" : "contract.portal_link_rotate",
+      entity: "contract",
+      entityId: id,
+    });
+    return { message: mode === "create" ? "Đã tạo link." : "Đã đổi link. Link cũ không mở được nữa." };
+  });
+  refresh();
+  return result;
+}
+
+/** Turns the renter's page off: the link stops working until a new one is created. */
+export async function disablePortalLink(contractId: string): Promise<FormState> {
+  const { session, workspace } = await requireRole(...EDITORS);
+  const id = z.uuid().parse(contractId);
+  await tenantQuery(async (tx) => {
+    const off = await tx
+      .update(contracts)
+      .set({ portalToken: null })
+      .where(and(eq(contracts.id, id), sql`${contracts.portalToken} is not null`))
+      .returning({ id: contracts.id });
+    if (off.length) {
+      await audit(tx, { tenantId: workspace.id, actorUserId: session.user.id, action: "contract.portal_link_disable", entity: "contract", entityId: id });
+    }
+  });
+  refresh();
+  return { message: "Đã tắt link." };
 }
 
 /* -------------------------------- renters ------------------------------- */

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { removeMember } from "@/app/actions/contracts";
+import { disablePortalLink, removeMember, setPortalLink } from "@/app/actions/contracts";
+import { CopyButton } from "@/components/copy-button";
+import { env } from "@/env";
+import { portalMessage } from "@/lib/billing/message";
 import { ButtonLink, Card, CardHeader, ContractBadge, InfoList, InvoiceBadge, PageHeader, PanelSkeleton } from "@/components/ui";
 import { periodLabel } from "@/lib/billing/period";
 import { contractInvoices } from "@/lib/billing/queries";
@@ -12,6 +15,7 @@ import { CALC_METHOD } from "@/lib/properties/labels";
 import { formatDate, maskIdNumber } from "@/lib/renters/normalize";
 import { canStoreIdNumbers } from "@/lib/renters/pii";
 import { todayInVietnam } from "@/lib/time";
+import { ActionButton } from "../../invoices/invoice-tools";
 import { AddMemberForm, EndContractForm } from "./contract-actions";
 
 export const metadata: Metadata = { title: "Hợp đồng · Stayly" };
@@ -180,6 +184,17 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
         )}
       </Card>
 
+      {c.status !== "draft" ? (
+        <PortalCard
+          contractId={c.id}
+          token={c.portalToken}
+          canEdit={canEdit}
+          message={(link) =>
+            portalMessage({ renterName: members.find((m) => m.isPrimary)?.fullName ?? null, roomCode: room.code, link })
+          }
+        />
+      ) : null}
+
       {canEdit && active ? (
         <Card className="mt-6 border-red-200">
           <details>
@@ -193,5 +208,73 @@ async function ContractDetail({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+/** The renter's own page for this contract: every invoice, what is owed, what was paid. */
+function PortalCard({
+  contractId,
+  token,
+  canEdit,
+  message,
+}: {
+  contractId: string;
+  token: string | null;
+  canEdit: boolean;
+  message: (link: string) => string;
+}) {
+  const link = token ? `${env.APP_URL}/r/${token}` : null;
+  return (
+    <Card className="mt-6">
+      <CardHeader
+        title="Trang cho người thuê"
+        description="Một link cố định để người thuê tự xem mọi hóa đơn, số tiền còn nợ và lịch sử đã trả."
+      />
+      <div className="flex flex-col gap-3 p-5 text-sm">
+        {link ? (
+          <>
+            <p className="whitespace-pre-line rounded-lg bg-zinc-50 p-3 text-zinc-700">{message(link)}</p>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={message(link)}>Sao chép tin nhắn</CopyButton>
+              <CopyButton text={link}>Sao chép link</CopyButton>
+              <a
+                href={link}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                Xem trang người thuê ↗
+              </a>
+            </div>
+            <p className="text-zinc-500">Ai có link đều xem được, nên chỉ gửi cho người thuê. Trang không hiện số điện thoại, CCCD hay tiền cọc.</p>
+            {canEdit ? (
+              <div className="flex flex-wrap gap-2 border-t border-zinc-100 pt-3">
+                <ActionButton
+                  action={setPortalLink.bind(null, contractId, "rotate")}
+                  pendingText="Đang đổi…"
+                  confirm="Link cũ sẽ không mở được nữa. Gửi lại link mới cho người thuê."
+                >
+                  Đổi link
+                </ActionButton>
+                <ActionButton
+                  action={disablePortalLink.bind(null, contractId)}
+                  pendingText="Đang tắt…"
+                  variant="danger"
+                  confirm="Người thuê sẽ không mở được trang này nữa."
+                >
+                  Tắt link
+                </ActionButton>
+              </div>
+            ) : null}
+          </>
+        ) : canEdit ? (
+          <ActionButton action={setPortalLink.bind(null, contractId, "create")} pendingText="Đang tạo…" variant="primary">
+            Tạo link cho người thuê
+          </ActionButton>
+        ) : (
+          <p className="text-zinc-500">Chưa có link. Chủ trọ hoặc quản lý tạo được link.</p>
+        )}
+      </div>
+    </Card>
   );
 }

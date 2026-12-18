@@ -116,6 +116,15 @@ Hóa đơn sai thì hủy (khi chưa có khoản thu) rồi tạo lại. Làm tr
 - Kết nối owner chỉ dùng để đổi token thành workspace; mọi dữ liệu trên trang đọc qua RLS. Trang không hiện số điện thoại, CCCD hay điều khoản hợp đồng.
 - `APP_URL` trong `.env` quyết định link gửi đi; đặt đúng tên miền khi chạy thật.
 
+## Trang cho người thuê (`/r/<mã>`)
+
+Mỗi hợp đồng có thể có một link cố định để người thuê tự xem, không cần tài khoản.
+
+- **Tạo:** trong trang hợp đồng, thẻ "Trang cho người thuê" → "Tạo link". Có sẵn tin nhắn mẫu để dán vào Zalo.
+- **Người thuê thấy:** phòng, nhà, thời hạn, tiền phòng, tổng còn phải trả (báo quá hạn), mọi hóa đơn đã phát hành (bấm vào để mở trang hóa đơn có mã QR) và lịch sử đã trả. Không có số điện thoại, CCCD, tiền cọc hay ghi chú của chủ trọ; hóa đơn nháp và đã hủy không hiện.
+- **Đổi link:** link cũ hết hiệu lực ngay (ví dụ người thuê đổi điện thoại). **Tắt link:** trang không mở được nữa cho tới khi tạo link mới. Mọi thao tác ghi vào nhật ký.
+- Bảo mật như trang hóa đơn: mã 24 ký tự ngẫu nhiên, không cho công cụ tìm kiếm lập chỉ mục, không gửi Referer, không cache.
+
 ## Quản trị Stayly (`/admin`)
 
 Khu vực cho nhân viên Stayly, tách hẳn khỏi vai trò trong workspace (chủ, quản lý, nhân viên là quyền bên trong một nhà trọ).

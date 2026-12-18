@@ -30,6 +30,15 @@ export function reminderMessage(opts: {
   return `${greeting} ${what} ${amount}.${due}\nXem chi tiết và quét mã QR để chuyển khoản: ${opts.link}`;
 }
 
+/** The text a landlord sends once with the renter's own page for a contract. */
+export function portalMessage(opts: { renterName: string | null; roomCode: string; link: string }): string {
+  const greeting = opts.renterName ? `Chào ${firstName(opts.renterName)},` : "Chào bạn,";
+  return (
+    `${greeting} đây là trang riêng của phòng ${opts.roomCode}: xem các hóa đơn, số tiền còn nợ và lịch sử đã trả.\n` +
+    `Lưu lại link này để xem mỗi tháng: ${opts.link}`
+  );
+}
+
 /** Vietnamese names put the given name last: "Nguyễn Văn An" → "An". */
 function firstName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);

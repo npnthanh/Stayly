@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { bankByBin, normalizeAccountName, normalizeAccountNumber } from "../payments/banks";
-import { reminderMessage } from "./message";
+import { portalMessage, reminderMessage } from "./message";
 
 describe("reminderMessage", () => {
   const base = {
@@ -47,5 +47,19 @@ describe("bank details", () => {
   it("finds banks by BIN", () => {
     assert.equal(bankByBin("970436")?.name, "Vietcombank");
     assert.equal(bankByBin("000000"), null);
+  });
+});
+
+describe("portalMessage", () => {
+  it("greets by given name and gives the link to keep", () => {
+    assert.equal(
+      portalMessage({ renterName: "Trần Thị Bình", roomCode: "P102", link: "https://stayly.vn/r/xyz" }),
+      "Chào Bình, đây là trang riêng của phòng P102: xem các hóa đơn, số tiền còn nợ và lịch sử đã trả.\n" +
+        "Lưu lại link này để xem mỗi tháng: https://stayly.vn/r/xyz",
+    );
+  });
+
+  it("falls back to a neutral greeting without a name", () => {
+    assert.match(portalMessage({ renterName: null, roomCode: "P1", link: "x" }), /^Chào bạn, /);
   });
 });
